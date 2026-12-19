@@ -181,6 +181,13 @@ object MediaExtractor {
             }
         }
 
+        if (lower.contains("youtube.com") || lower.contains("youtu.be")) {
+            val vid = Regex("(?:v=|youtu\\.be/|shorts/)([A-Za-z0-9_-]{11})").find(cleanUrl)?.groupValues?.get(1).orEmpty()
+            if (vid.isNotEmpty()) {
+                val r = extractYoutube(vid, onProgress)
+                if (r != null) return@withContext r
+            }
+        }
         if (lower.contains("tiktok.com")) {
             try {
                 onProgress(55)
@@ -265,5 +272,41 @@ object MediaExtractor {
 
         onProgress(100)
         ExtractionResult(resolvedTitle, resolvedDesc, ogImage, list)
+    }
+    private suspend fun extractYoutube(vid: String, onProgress: suspend (Int) -> Unit): ExtractionResult? {
+        return try {
+            onProgress(55)
+            val bodyJson = "{\"videoId\":\"$vid\",\"context\":{\"client\":{\"clientName\":\"ANDROID_VR\",\"clientVersion\":\"1.60.19\",\"androidSdkVersion\":34}}}"
+            val api = "https://www.youtube." + "com/youtubei/v1/player?prettyPrint=false"
+            val req = Request.Builder().url(api).post(bodyJson.toRequestBody("application/json; charset=utf-8".toMediaType())).header("User-Agent", "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 14)").build()
+            client.newCall(req).execute().use { resp ->
+                val j = JSONObject(resp.body?.string().orEmpty())
+                val title = j.optJSONObject("videoDetails")?.optString("title").orEmpty().ifBlank { "YouTube_$vid" }
+                val thumb = "https://i.ytimg." + "com/vi/$vid/hqdefault.jpg"
+                val sd = j.optJSONObject("streamingData") ?: return null
+                val opts = mutableListOf<FormatOption>()
+                val fmts = sd.optJSONArray("formats")
+                if (fmts != null) {
+                    for (i in 0 until fmts.length()) {
+                        val f = fmts.getJSONObject(i)
+                        val u = f.optString("url")
+                        val q = f.optString("qualityLabel", "Video")
+                        if (u.isNotBlank() && f.optString("mimeType").contains("mp4")) opts.add(FormatOption("yt_v_$i", "Video $q", "$q • MP4", "video", "mp4", u, q))
+                    }
+                }
+                val afmts = sd.optJSONArray("adaptiveFormats")
+                if (afmts != null) {
+                    for (i in 0 until afmts.length()) {
+                        val f = afmts.getJSONObject(i)
+                        val u = f.optString("url")
+                        val mt = f.optString("mimeType")
+                        if (u.isNotBlank() && mt.startsWith("audio/mp4")) { opts.add(FormatOption("yt_a_$i", "Audio MP3 / M4A", "Alta Calidad • Audio", "audio", "m4a", u, "AUDIO")); break }
+                    }
+                }
+                if (opts.isEmpty()) return null
+                onProgress(100)
+                ExtractionResult(title, "YouTube • $vid", thumb, opts)
+            }
+        } catch (_: Exception) { null }
     }
 }
