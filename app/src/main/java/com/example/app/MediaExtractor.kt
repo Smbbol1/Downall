@@ -43,7 +43,8 @@ object MediaExtractor {
         try {
             val req = Request.Builder()
                 .url(url)
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
+                .header("Range", "bytes=0-")
+                    .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
                 .build()
             client.newCall(req).execute().use { resp ->
                 if (resp.isSuccessful) {
@@ -181,7 +182,11 @@ object MediaExtractor {
             }
         }
 
-        if (lower.contains("youtube.com") || lower.contains("youtu.be")) {
+        if (YoutubeConverter.isYoutubeUrl(cleanUrl)) {
+            val yt = YoutubeConverter.convert(cleanUrl, onProgress)
+            if (yt != null) return@withContext yt
+        }
+        if (false) {
             val vid = Regex("(?:v=|youtu\\.be/|shorts/)([A-Za-z0-9_-]{11})").find(cleanUrl)?.groupValues?.get(1).orEmpty()
             if (vid.isNotEmpty()) {
                 val r = extractYoutube(vid, onProgress)

@@ -138,7 +138,25 @@
                             android:textSize="16sp"
                             android:textStyle="bold" />
                     </LinearLayout>
-                </LinearLayout>
+                                    <LinearLayout
+                        android:id="@+id/btnYoutubeConvert"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card_outline"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Convertidor Exclusivo YouTube (MP3 / MP4)"
+                            android:textColor="@color/pink_primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+</LinearLayout>
             </ScrollView>
             <LinearLayout
                 android:id="@+id/viewGallery"

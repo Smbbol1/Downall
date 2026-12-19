@@ -101,6 +101,7 @@ class MainActivity : AppCompatActivity() {
         updatePasteOrClearButton()
 
         findViewById<LinearLayout>(R.id.btnAttachFile)?.setOnClickListener { attachLauncher.launch(arrayOf("text/plain", "video/*", "audio/*")) }
+        findViewById<LinearLayout>(R.id.btnYoutubeConvert)?.setOnClickListener { val u=etLinkInput.text.toString().trim(); if(u.isEmpty()){Toast.makeText(this,"Pega un enlace de YouTube",Toast.LENGTH_SHORT).show()}else{startAnalysisFlow(u,"")} }
         btnPaste.setOnClickListener {
             if (etLinkInput.text.toString().isNotBlank()) {
                 etLinkInput.setText("")
