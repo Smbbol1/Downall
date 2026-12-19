@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="white_pure">#000000</color>
+    <color name="white_soft">#0A0A0A</color>
+    <color name="text_dark">#F9FAFB</color>
+    <color name="text_muted">#9CA3AF</color>
+    <color name="surface_input">#121212</color>
+    <color name="border_light">#242424</color>
+    <color name="pink_primary">#FF0055</color>
+    <color name="pink_end">#E11D48</color>
+    <color name="pink_soft">#26FF0055</color>
+    <color name="green_primary">#10B981</color>
+    <color name="crash_bg">#000000</color>
+    <color name="crash_card">#121212</color>
+    <color name="crash_accent">#F43F5E</color>
+</resources>
