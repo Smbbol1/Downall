@@ -101,7 +101,10 @@ class MainActivity : AppCompatActivity() {
             startAnalysisFlow(url, prefs.getString("api_url", "").orEmpty())
         }
 
+        viewHome.visibility = View.VISIBLE
+        viewGallery.visibility = View.GONE
         val bottomNav = findViewById<BottomNavigationView>(R.id.bottomNav)
+        bottomNav.selectedItemId = R.id.nav_home
         bottomNav.setOnItemSelectedListener { item ->
             when (item.itemId) {
                 R.id.nav_home -> {

@@ -18,7 +18,19 @@ jobs:
         uses: gradle/actions/setup-gradle@v3
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
+      - name: Decode Keystore
+        env:
+          B64: ${{ secrets.APP_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$B64" ]; then
+            printf "%s" "$B64" | tr -d "\n\r " | base64 -d > "$RUNNER_TEMP/release.keystore" && test -s "$RUNNER_TEMP/release.keystore"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          fi
       - name: Build Debug APK (ARMv8)
+        env:
+          APP_KEYSTORE_PASSWORD: ${{ secrets.APP_KEYSTORE_PASSWORD }}
+          APP_KEY_ALIAS: ${{ secrets.APP_KEY_ALIAS }}
+          APP_KEY_PASSWORD: ${{ secrets.APP_KEY_PASSWORD }}
         run: ./gradlew assembleDebug
       - name: Upload DownAll APK Artifact
         uses: actions/upload-artifact@v4

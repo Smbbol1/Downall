@@ -18,8 +18,23 @@ android {
         }
     }
 
+    signingConfigs {
+        create("ciFixed") {
+            val envKs = System.getenv("KEYSTORE_FILE")
+            if (!envKs.isNullOrBlank() && file(envKs).exists() && file(envKs).length() > 0) {
+                storeFile = file(envKs)
+                storePassword = System.getenv("APP_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("APP_KEY_ALIAS")
+                keyPassword = System.getenv("APP_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            val envKs = System.getenv("KEYSTORE_FILE")
+            if (!envKs.isNullOrBlank() && file(envKs).exists() && file(envKs).length() > 0) {
+                signingConfig = signingConfigs.getByName("ciFixed")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -29,6 +44,10 @@ android {
         }
         debug {
             isMinifyEnabled = false
+            val envKs = System.getenv("KEYSTORE_FILE")
+            if (!envKs.isNullOrBlank() && file(envKs).exists() && file(envKs).length() > 0) {
+                signingConfig = signingConfigs.getByName("ciFixed")
+            }
         }
     }
 

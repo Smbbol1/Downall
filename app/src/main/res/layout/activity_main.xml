@@ -53,7 +53,7 @@
             app:layout_constraintTop_toBottomOf="@id/topBar" />
 
         <!-- Contenedor Inicio -->
-        <androidx.core.widget.NestedScrollView
+        <ScrollView
             android:id="@+id/viewHome"
             android:layout_width="0dp"
             android:layout_height="0dp"
@@ -146,16 +146,13 @@
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <Space
-                    android:layout_width="match_parent"
-                    android:layout_height="0dp"
-                    android:layout_weight="1" />
+                
 
                 <!-- Sección inferior plataformas admitidas -->
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="36dp"
+                    android:layout_marginTop="24dp"
                     android:gravity="center"
                     android:text="@string/supported_platforms_label"
                     android:textColor="@color/text_muted"
@@ -189,7 +186,7 @@
                     <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="5dp" android:src="@drawable/ic_plat_pinterest" android:contentDescription="Pinterest" />
                 </LinearLayout>
             </LinearLayout>
-        </androidx.core.widget.NestedScrollView>
+        </ScrollView>
 
         <!-- Contenedor Galería -->
         <LinearLayout
@@ -224,7 +221,8 @@
         <com.google.android.material.bottomnavigation.BottomNavigationView
             android:id="@+id/bottomNav"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="64dp"
+        android:elevation="8dp"
             android:background="@color/white_pure"
             app:itemIconTint="@color/pink_primary"
             app:itemTextColor="@color/pink_primary"
