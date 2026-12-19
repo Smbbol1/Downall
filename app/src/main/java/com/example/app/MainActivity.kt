@@ -1,11 +1,12 @@
 package com.example.app
 
 import android.app.Dialog
-import android.app.DownloadManager
 import android.content.ClipboardManager
 import android.content.ContentUris
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
@@ -13,6 +14,8 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
+import android.text.Editable
+import android.text.TextWatcher
 import android.util.Patterns
 import android.view.LayoutInflater
 import android.view.View
@@ -37,6 +40,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileInputStream
 
 data class GalleryItem(
     val uri: Uri,
@@ -49,6 +54,7 @@ class MainActivity : AppCompatActivity() {
 
     private lateinit var drawerLayout: DrawerLayout
     private lateinit var etLinkInput: EditText
+    private lateinit var btnPaste: TextView
     private lateinit var viewHome: View
     private lateinit var viewGallery: View
     private lateinit var rvGallery: RecyclerView
@@ -60,6 +66,7 @@ class MainActivity : AppCompatActivity() {
 
         drawerLayout = findViewById(R.id.drawerLayout)
         etLinkInput = findViewById(R.id.etLinkInput)
+        btnPaste = findViewById(R.id.btnPaste)
         viewHome = findViewById(R.id.viewHome)
         viewGallery = findViewById(R.id.viewGallery)
         rvGallery = findViewById(R.id.rvGallery)
@@ -81,14 +88,27 @@ class MainActivity : AppCompatActivity() {
             drawerLayout.closeDrawer(GravityCompat.START)
         }
 
-        findViewById<TextView>(R.id.btnPaste).setOnClickListener {
-            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clipText = clipboard.primaryClip?.getItemAt(0)?.text?.toString()?.trim().orEmpty()
-            if (clipText.isNotBlank()) {
-                etLinkInput.setText(clipText)
-                etLinkInput.setSelection(clipText.length)
+        etLinkInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                updatePasteOrClearButton()
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+        updatePasteOrClearButton()
+
+        btnPaste.setOnClickListener {
+            if (etLinkInput.text.toString().isNotBlank()) {
+                etLinkInput.setText("")
             } else {
-                Toast.makeText(this, "Portapapeles vacío", Toast.LENGTH_SHORT).show()
+                val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                val clipText = clipboard.primaryClip?.getItemAt(0)?.text?.toString()?.trim().orEmpty()
+                if (clipText.isNotBlank()) {
+                    etLinkInput.setText(clipText)
+                    etLinkInput.setSelection(clipText.length)
+                } else {
+                    Toast.makeText(this, "Portapapeles vacío", Toast.LENGTH_SHORT).show()
+                }
             }
         }
 
@@ -125,6 +145,16 @@ class MainActivity : AppCompatActivity() {
         handleSharedIntent(intent)
     }
 
+    private fun updatePasteOrClearButton() {
+        if (etLinkInput.text.toString().isNotBlank()) {
+            btnPaste.text = "✕"
+            btnPaste.setBackgroundColor(Color.parseColor("#1AFF0055"))
+        } else {
+            btnPaste.setText(R.string.btn_paste)
+            btnPaste.setBackgroundResource(R.drawable.bg_card_outline)
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleSharedIntent(intent)
@@ -133,10 +163,11 @@ class MainActivity : AppCompatActivity() {
     private fun handleSharedIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
             val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
-            val match = Regex("https?://\\S+").find(shared)
+            val match = Regex("https?://\S+").find(shared)
             val link = match?.value ?: shared
             if (link.isNotBlank()) {
                 etLinkInput.setText(link)
+                etLinkInput.setSelection(link.length)
             }
         }
     }
@@ -164,13 +195,14 @@ class MainActivity : AppCompatActivity() {
                     tvPercent.text = "$pct%"
                 }
             }
-            delay(180)
+            val thumbBitmap = MediaExtractor.loadBitmap(result.thumbnailUrl)
+            delay(120)
             if (progressDialog.isShowing) progressDialog.dismiss()
-            showFormatSelectionDialog(result)
+            showFormatSelectionDialog(result, thumbBitmap)
         }
     }
 
-    private fun showFormatSelectionDialog(result: ExtractionResult) {
+    private fun showFormatSelectionDialog(result: ExtractionResult, thumbBitmap: Bitmap?) {
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.setContentView(R.layout.dialog_formats)
@@ -186,15 +218,15 @@ class MainActivity : AppCompatActivity() {
 
         var selectedOption: FormatOption? = null
         rvFormats.layoutManager = LinearLayoutManager(this)
-        rvFormats.adapter = FormatAdapter(result.options) { chosen ->
+        rvFormats.adapter = FormatAdapter(result.options, thumbBitmap) { chosen ->
             selectedOption = chosen
             btnSave.visibility = View.VISIBLE
         }
 
         btnSave.setOnClickListener {
             val option = selectedOption ?: return@setOnClickListener
-            enqueueSystemDownload(result.title, option)
             dialog.dismiss()
+            startRealDownloadWithProgress(result, option, thumbBitmap)
         }
 
         dialog.show()
@@ -204,26 +236,173 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun enqueueSystemDownload(baseTitle: String, option: FormatOption) {
-        try {
-            val safeName = baseTitle.replace(Regex("[^a-zA-Z0-9._-]"), "_").take(40).ifBlank { "DownAll_Media" }
+    private fun startRealDownloadWithProgress(
+        result: ExtractionResult,
+        option: FormatOption,
+        thumbBitmap: Bitmap?
+    ) {
+        val progressDialog = Dialog(this)
+        progressDialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        progressDialog.setContentView(R.layout.dialog_progress)
+        progressDialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        progressDialog.setCancelable(false)
+
+        val progressBar = progressDialog.findViewById<ProgressBar>(R.id.progressBarLinear)
+        val tvPercent = progressDialog.findViewById<TextView>(R.id.tvProgressPercent)
+        progressBar.progress = 0
+        tvPercent.text = "0%"
+
+        progressDialog.show()
+        progressDialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.88).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+
+        lifecycleScope.launch {
+            val safeName = result.title.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(36).ifBlank { "DownAll_Media" }
             val fileName = "${safeName}_${System.currentTimeMillis() % 10000}.${option.extension}"
+            val tempFile = File(cacheDir, fileName)
 
-            val request = DownloadManager.Request(Uri.parse(option.downloadUrl))
-                .setTitle(fileName)
-                .setDescription("Descargando con DownAll")
-                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setAllowedOverMetered(true)
-                .setAllowedOverRoaming(true)
-                .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "DownAll/$fileName")
+            val ok = MediaExtractor.downloadFileWithProgress(option.downloadUrl, tempFile) { pct ->
+                withContext(Dispatchers.Main) {
+                    progressBar.progress = pct
+                    tvPercent.text = "$pct%"
+                }
+            }
 
-            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            dm.enqueue(request)
+            if (!ok) {
+                if (progressDialog.isShowing) progressDialog.dismiss()
+                Toast.makeText(this@MainActivity, "No se pudo descargar este enlace", Toast.LENGTH_LONG).show()
+                return@launch
+            }
 
-            Toast.makeText(this, "Descargando en Downloads/DownAll/$fileName", Toast.LENGTH_LONG).show()
-        } catch (e: Exception) {
-            Toast.makeText(this, "No se pudo iniciar la descarga: ${e.message}", Toast.LENGTH_LONG).show()
+            val savedUri = saveTempFileToDownloads(tempFile, fileName, option)
+            tempFile.delete()
+
+            if (progressDialog.isShowing) progressDialog.dismiss()
+            if (savedUri != null) {
+                showDownloadCompletedDialog(result, option, savedUri, thumbBitmap)
+            } else {
+                Toast.makeText(this@MainActivity, "Error al guardar en Descargas", Toast.LENGTH_LONG).show()
+            }
         }
+    }
+
+    private suspend fun saveTempFileToDownloads(
+        tempFile: File,
+        fileName: String,
+        option: FormatOption
+    ): Uri? = withContext(Dispatchers.IO) {
+        val mime = when (option.type) {
+            "audio" -> "audio/mpeg"
+            "image" -> "image/png"
+            else -> "video/mp4"
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                    put(MediaStore.Downloads.MIME_TYPE, mime)
+                    put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/DownAll")
+                    put(MediaStore.Downloads.IS_PENDING, 1)
+                }
+                val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@withContext null
+                contentResolver.openOutputStream(uri)?.use { out ->
+                    FileInputStream(tempFile).use { input -> input.copyTo(out) }
+                }
+                values.clear()
+                values.put(MediaStore.Downloads.IS_PENDING, 0)
+                contentResolver.update(uri, values, null, null)
+                uri
+            } else {
+                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "DownAll")
+                if (!dir.exists()) dir.mkdirs()
+                val outFile = File(dir, fileName)
+                tempFile.copyTo(outFile, overwrite = true)
+                Uri.fromFile(outFile)
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun showDownloadCompletedDialog(
+        result: ExtractionResult,
+        option: FormatOption,
+        savedUri: Uri,
+        thumbBitmap: Bitmap?
+    ) {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_completed)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+
+        val btnClose = dialog.findViewById<ImageButton>(R.id.btnCloseCompleted)
+        val ivThumb = dialog.findViewById<ImageView>(R.id.ivCompletedThumb)
+        val tvBadge = dialog.findViewById<TextView>(R.id.tvCompletedBadge)
+        val tvTitle = dialog.findViewById<TextView>(R.id.tvCompletedTitle)
+        val tvDesc = dialog.findViewById<TextView>(R.id.tvCompletedDesc)
+        val btnPlay = dialog.findViewById<LinearLayout>(R.id.btnCompletedPlay)
+        val btnShare = dialog.findViewById<LinearLayout>(R.id.btnCompletedShare)
+        val btnDelete = dialog.findViewById<LinearLayout>(R.id.btnCompletedDelete)
+
+        if (thumbBitmap != null) {
+            ivThumb.setPadding(0, 0, 0, 0)
+            ivThumb.setImageBitmap(thumbBitmap)
+        }
+        tvBadge.text = option.badge
+        tvTitle.text = result.title
+        tvDesc.text = result.description
+
+        val mime = when (option.type) {
+            "audio" -> "audio/*"
+            "image" -> "image/*"
+            else -> "video/*"
+        }
+
+        btnClose.setOnClickListener { dialog.dismiss() }
+
+        btnPlay.setOnClickListener {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(savedUri, mime)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(Intent.createChooser(intent, "Reproducir archivo"))
+            } catch (_: Exception) {
+                Toast.makeText(this, "No hay reproductor compatible", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        btnShare.setOnClickListener {
+            try {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = mime
+                    putExtra(Intent.EXTRA_STREAM, savedUri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(Intent.createChooser(shareIntent, "Compartir archivo"))
+            } catch (_: Exception) {
+                Toast.makeText(this, "No se pudo compartir", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        btnDelete.setOnClickListener {
+            try {
+                contentResolver.delete(savedUri, null, null)
+                Toast.makeText(this, "Archivo eliminado", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+                if (viewGallery.visibility == View.VISIBLE) loadGalleryFiles()
+            } catch (_: Exception) {
+                Toast.makeText(this, "No se pudo eliminar", Toast.LENGTH_SHORT).show()
+            }
+        }
+
+        dialog.show()
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.90).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
     }
 
     private fun loadGalleryFiles() {
@@ -301,6 +480,7 @@ class MainActivity : AppCompatActivity() {
 
     inner class FormatAdapter(
         private val list: List<FormatOption>,
+        private val thumbBitmap: Bitmap?,
         private val onSelect: (FormatOption) -> Unit
     ) : RecyclerView.Adapter<FormatAdapter.Holder>() {
 
@@ -309,6 +489,7 @@ class MainActivity : AppCompatActivity() {
         inner class Holder(view: View) : RecyclerView.ViewHolder(view) {
             val root: LinearLayout = view.findViewById(R.id.rowFormatRoot)
             val thumb: ImageView = view.findViewById(R.id.ivFormatThumb)
+            val typeBadge: ImageView = view.findViewById(R.id.ivFormatTypeBadge)
             val label: TextView = view.findViewById(R.id.tvFormatLabel)
             val sub: TextView = view.findViewById(R.id.tvFormatSub)
             val action: ImageView = view.findViewById(R.id.ivFormatAction)
@@ -326,12 +507,20 @@ class MainActivity : AppCompatActivity() {
             holder.label.text = item.label
             holder.sub.text = item.subtitle
 
+            if (thumbBitmap != null) {
+                holder.thumb.setPadding(0, 0, 0, 0)
+                holder.thumb.setImageBitmap(thumbBitmap)
+            } else {
+                holder.thumb.setPadding(24, 24, 24, 24)
+                holder.thumb.setImageResource(R.drawable.ic_media_video)
+            }
+
             val iconRes = when (item.type) {
                 "audio" -> R.drawable.ic_media_audio
                 "image" -> R.drawable.ic_media_image
                 else -> R.drawable.ic_media_video
             }
-            holder.thumb.setImageResource(iconRes)
+            holder.typeBadge.setImageResource(iconRes)
 
             val isSelected = position == selectedPos
             if (isSelected) {
