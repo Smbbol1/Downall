@@ -163,7 +163,7 @@ class MainActivity : AppCompatActivity() {
     private fun handleSharedIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_SEND && intent.type == "text/plain") {
             val shared = intent.getStringExtra(Intent.EXTRA_TEXT)?.trim().orEmpty()
-            val match = Regex("https?://\S+").find(shared)
+            val match = Regex("https?://\\S+").find(shared)
             val link = match?.value ?: shared
             if (link.isNotBlank()) {
                 etLinkInput.setText(link)
