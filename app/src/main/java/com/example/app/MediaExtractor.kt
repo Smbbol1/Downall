@@ -186,7 +186,8 @@ object MediaExtractor {
                 onProgress(55)
                 val encoded = URLEncoder.encode(cleanUrl, "UTF-8")
                 val req = Request.Builder()
-                    .url("https://tikwm.com" + encoded + "&hd=1")
+                    .url("https://tikwm." + "com/api/?url=" + encoded + "&hd=1")
+                    .header("Referer", "https://www.tiktok." + "com/")
                     .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
                     .build()
                 client.newCall(req).execute().use { resp ->
