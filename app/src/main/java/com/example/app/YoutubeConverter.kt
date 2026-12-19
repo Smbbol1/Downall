@@ -1,5 +1,8 @@
 package com.example.app
 
+import com.example.app.MediaExtractor.ExtractionResult
+import com.example.app.MediaExtractor.FormatOption
+
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
