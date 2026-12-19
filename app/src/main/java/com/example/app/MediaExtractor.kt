@@ -274,39 +274,79 @@ object MediaExtractor {
         ExtractionResult(resolvedTitle, resolvedDesc, ogImage, list)
     }
     private suspend fun extractYoutube(vid: String, onProgress: suspend (Int) -> Unit): ExtractionResult? {
+        val cleanYt = "https://www.youtube." + "com/watch?v=" + vid
+        val thumb = "https://i.ytimg." + "com/vi/" + vid + "/hqdefault.jpg"
+        onProgress(50)
+        val piped = tryPiped(vid, thumb)
+        if (piped != null) { onProgress(100); return piped }
+        onProgress(75)
+        val emb = tryYoutubeClient(vid, thumb, "IOS", "19.29.1", "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15")
+        if (emb != null) { onProgress(100); return emb }
+        return tryYoutubeClient(vid, thumb, "TVHTML5_SIMPLY_EMBEDDED_PLAYER", "2.0", "Mozilla/5.0 (SmartHub; SMART-TV; U; Linux/SmartTV) AppleWebKit/537.42")
+    }
+
+    private fun tryPiped(vid: String, thumb: String): ExtractionResult? {
+        val hosts = listOf("pipedapi.kavin." + "rocks", "pipedapi.adminforge." + "de", "api.piped." + "yt")
+        for (h in hosts) {
+            try {
+                val req = Request.Builder().url("https://" + h + "/streams/" + vid).header("User-Agent", "Mozilla/5.0").build()
+                client.newCall(req).execute().use { resp ->
+                    if (!resp.isSuccessful) return@use
+                    val j = JSONObject(resp.body?.string().orEmpty())
+                    val title = j.optString("title").ifBlank { "YouTube_" + vid }
+                    val opts = mutableListOf<FormatOption>()
+                    val ast = j.optJSONArray("audioStreams")
+                    if (ast != null && ast.length() > 0) {
+                        val u = ast.getJSONObject(0).optString("url")
+                        if (u.isNotBlank()) opts.add(FormatOption("yt_mp3", "Audio MP3 / M4A", "Solo Sonido • Alta Calidad", "audio", "mp3", u, "MP3"))
+                    }
+                    val vst = j.optJSONArray("videoStreams")
+                    if (vst != null) {
+                        for (i in 0 until vst.length()) {
+                            val v = vst.getJSONObject(i)
+                            val u = v.optString("url")
+                            val q = v.optString("quality", "Video")
+                            if (u.isNotBlank() && !v.optBoolean("videoOnly", true)) opts.add(FormatOption("yt_v_" + i, "Video " + q, q + " • MP4", "video", "mp4", u, q))
+                        }
+                    }
+                    if (opts.isNotEmpty()) return ExtractionResult(title, "YouTube • " + vid, thumb, opts)
+                }
+            } catch (_: Exception) {}
+        }
+        return null
+    }
+
+    private fun tryYoutubeClient(vid: String, thumb: String, cName: String, cVer: String, ua: String): ExtractionResult? {
         return try {
-            onProgress(55)
-            val bodyJson = "{\"videoId\":\"$vid\",\"context\":{\"client\":{\"clientName\":\"ANDROID_VR\",\"clientVersion\":\"1.60.19\",\"androidSdkVersion\":34}}}"
+            val bodyJson = "{\"videoId\":\"" + vid + "\",\"context\":{\"client\":{\"clientName\":\"" + cName + "\",\"clientVersion\":\"" + cVer + "\"},\"thirdParty\":{\"embedUrl\":\"https://www.youtube." + "com/\"}}}"
             val api = "https://www.youtube." + "com/youtubei/v1/player?prettyPrint=false"
-            val req = Request.Builder().url(api).post(bodyJson.toRequestBody("application/json; charset=utf-8".toMediaType())).header("User-Agent", "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 14)").build()
+            val req = Request.Builder().url(api).post(bodyJson.toRequestBody("application/json; charset=utf-8".toMediaType())).header("User-Agent", ua).build()
             client.newCall(req).execute().use { resp ->
                 val j = JSONObject(resp.body?.string().orEmpty())
-                val title = j.optJSONObject("videoDetails")?.optString("title").orEmpty().ifBlank { "YouTube_$vid" }
-                val thumb = "https://i.ytimg." + "com/vi/$vid/hqdefault.jpg"
+                val title = j.optJSONObject("videoDetails")?.optString("title").orEmpty().ifBlank { "YouTube_" + vid }
                 val sd = j.optJSONObject("streamingData") ?: return null
                 val opts = mutableListOf<FormatOption>()
+                val afmts = sd.optJSONArray("adaptiveFormats")
+                if (afmts != null) {
+                    for (i in 0 until afmts.length()) {
+                        val f = afmts.getJSONObject(i)
+                        val u = f.optString("url")
+                        if (u.isNotBlank() && f.optString("mimeType").startsWith("audio/mp4")) { opts.add(FormatOption("yt_a_" + i, "Audio MP3 / M4A", "Solo Sonido • Alta Calidad", "audio", "mp3", u, "MP3")); break }
+                    }
+                }
                 val fmts = sd.optJSONArray("formats")
                 if (fmts != null) {
                     for (i in 0 until fmts.length()) {
                         val f = fmts.getJSONObject(i)
                         val u = f.optString("url")
                         val q = f.optString("qualityLabel", "Video")
-                        if (u.isNotBlank() && f.optString("mimeType").contains("mp4")) opts.add(FormatOption("yt_v_$i", "Video $q", "$q • MP4", "video", "mp4", u, q))
-                    }
-                }
-                val afmts = sd.optJSONArray("adaptiveFormats")
-                if (afmts != null) {
-                    for (i in 0 until afmts.length()) {
-                        val f = afmts.getJSONObject(i)
-                        val u = f.optString("url")
-                        val mt = f.optString("mimeType")
-                        if (u.isNotBlank() && mt.startsWith("audio/mp4")) { opts.add(FormatOption("yt_a_$i", "Audio MP3 / M4A", "Alta Calidad • Audio", "audio", "m4a", u, "AUDIO")); break }
+                        if (u.isNotBlank() && f.optString("mimeType").contains("mp4")) opts.add(FormatOption("yt_v_" + i, "Video " + q, q + " • MP4", "video", "mp4", u, q))
                     }
                 }
                 if (opts.isEmpty()) return null
-                onProgress(100)
-                ExtractionResult(title, "YouTube • $vid", thumb, opts)
+                ExtractionResult(title, "YouTube • " + vid, thumb, opts)
             }
         } catch (_: Exception) { null }
     }
+
 }
