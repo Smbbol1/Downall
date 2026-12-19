@@ -1,29 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com"
+<androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://android.com"
+    xmlns:app="http://android.com"
     android:id="@+id/drawerLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/white_pure">
-
-    <androidx.constraintlayout.widget.ConstraintLayout
+    android:background="#000000">
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@color/white_pure">
-
-        <!-- Barra superior -->
+        android:background="#000000"
+        android:orientation="vertical">
         <LinearLayout
             android:id="@+id/topBar"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="56dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="12dp"
-            android:paddingEnd="16dp"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent">
-
+            android:paddingEnd="16dp">
             <ImageButton
                 android:id="@+id/btnDrawerMenu"
                 android:layout_width="40dp"
@@ -31,7 +25,6 @@
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Menu"
                 android:src="@drawable/ic_menu" />
-
             <TextView
                 android:id="@+id/tvAppTitle"
                 android:layout_width="wrap_content"
@@ -42,251 +35,180 @@
                 android:textSize="18sp"
                 android:textStyle="bold" />
         </LinearLayout>
-
         <View
             android:id="@+id/topDivider"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="@color/border_light"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/topBar" />
-
-        <!-- Contenedor Inicio -->
-        <ScrollView
-            android:id="@+id/viewHome"
-            android:layout_width="0dp"
+            android:background="#242424" />
+        <FrameLayout
+            android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:fillViewport="true"
-            app:layout_constraintBottom_toTopOf="@id/bottomNav"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/topDivider">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:padding="20dp">
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="@string/title_paste_link"
-                    android:textColor="@color/text_dark"
-                    android:textSize="22sp"
-                    android:textStyle="bold" />
-
-                <!-- Campo de texto gris claro + botón Pegar -->
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="54dp"
-                    android:layout_marginTop="16dp"
-                    android:background="@drawable/bg_input_box"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="8dp">
-
-                    <EditText
-                        android:id="@+id/etLinkInput"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:background="@android:color/transparent"
-                        android:hint="@string/hint_paste_here"
-                        android:imeOptions="actionDone"
-                        android:inputType="textUri"
-                        android:maxLines="1"
-                        android:singleLine="true"
-                        android:textColor="@color/text_dark"
-                        android:textColorHint="@color/text_muted"
-                        android:textSize="14sp" />
-
-                    <TextView
-                        android:id="@+id/btnPaste"
-                        android:layout_width="wrap_content"
-                        android:layout_height="38dp"
-                        android:background="@drawable/bg_card_outline"
-                        android:gravity="center"
-                        android:paddingStart="14dp"
-                        android:paddingEnd="14dp"
-                        android:text="@string/btn_paste"
-                        android:textColor="@color/pink_primary"
-                        android:textSize="13sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <!-- Botón principal degradado rosa fucsia -->
-                <LinearLayout
-                    android:id="@+id/btnDownloadMain"
-                    android:layout_width="match_parent"
-                    android:layout_height="54dp"
-                    android:layout_marginTop="18dp"
-                    android:background="@drawable/bg_gradient_pink"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:orientation="horizontal">
-
-                    <ImageView
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:contentDescription="@null"
-                        android:src="@drawable/ic_download" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:text="@string/btn_download"
-                        android:textColor="@color/white_pure"
-                        android:textSize="16sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                
-
-                <!-- Sección inferior plataformas admitidas -->
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="24dp"
-                    android:gravity="center"
-                    android:text="@string/supported_platforms_label"
-                    android:textColor="@color/text_muted"
-                    android:textSize="13sp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:gravity="center"
-                    android:orientation="horizontal">
-
-                    <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="5dp" android:src="@drawable/ic_plat_youtube" android:contentDescription="YouTube" />
-                    <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="5dp" android:src="@drawable/ic_plat_tiktok" android:contentDescription="TikTok" />
-                    <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="5dp" android:src="@drawable/ic_plat_tiktok_lite" android:contentDescription="TikTok Lite" />
-                    <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="5dp" android:src="@drawable/ic_plat_instagram" android:contentDescription="Instagram" />
-                    <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="5dp" android:src="@drawable/ic_plat_facebook" android:contentDescription="Facebook" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:layout_marginBottom="12dp"
-                    android:gravity="center"
-                    android:orientation="horizontal">
-
-                    <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="5dp" android:src="@drawable/ic_plat_x" android:contentDescription="X" />
-                    <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="5dp" android:src="@drawable/ic_plat_kwai" android:contentDescription="Kwai" />
-                    <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="5dp" android:src="@drawable/ic_plat_snapchat" android:contentDescription="Snapchat" />
-                    <ImageView android:layout_width="32dp" android:layout_height="32dp" android:layout_margin="5dp" android:src="@drawable/ic_plat_pinterest" android:contentDescription="Pinterest" />
-                </LinearLayout>
-            </LinearLayout>
-        </ScrollView>
-
-        <!-- Contenedor Galería -->
-        <LinearLayout
-            android:id="@+id/viewGallery"
-            android:layout_width="0dp"
-            android:layout_height="0dp"
-            android:orientation="vertical"
-            android:padding="16dp"
-            android:visibility="gone"
-            app:layout_constraintBottom_toTopOf="@id/bottomNav"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/topDivider">
-
-            <TextView
-                android:id="@+id/tvGalleryEmpty"
+            android:layout_weight="1">
+            <ScrollView
+                android:id="@+id/viewHome"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:gravity="center"
-                android:text="@string/gallery_empty"
-                android:textColor="@color/text_muted"
-                android:textSize="14sp"
-                android:visibility="gone" />
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/rvGallery"
+                android:fillViewport="true">
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:padding="20dp">
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:text="@string/title_paste_link"
+                        android:textColor="#F9FAFB"
+                        android:textSize="22sp"
+                        android:textStyle="bold" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="54dp"
+                        android:layout_marginTop="16dp"
+                        android:background="@drawable/bg_input_box"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="8dp">
+                        <EditText
+                            android:id="@+id/etLinkInput"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:background="@android:color/transparent"
+                            android:hint="https://..."
+                            android:inputType="textUri"
+                            android:singleLine="true"
+                            android:textColor="#F9FAFB"
+                            android:textColorHint="#6B7280"
+                            android:textSize="14sp" />
+                        <TextView
+                            android:id="@+id/btnPaste"
+                            android:layout_width="wrap_content"
+                            android:layout_height="38dp"
+                            android:background="@drawable/bg_card_outline"
+                            android:gravity="center"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="@string/btn_paste"
+                            android:textColor="@color/pink_primary"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                    <LinearLayout
+                        android:id="@+id/btnAttachFile"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_card_outline"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="+ Adjuntar archivo (.txt de links o video/audio)"
+                            android:textColor="#F9FAFB"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                    <LinearLayout
+                        android:id="@+id/btnDownloadMain"
+                        android:layout_width="match_parent"
+                        android:layout_height="54dp"
+                        android:layout_marginTop="16dp"
+                        android:background="@drawable/bg_gradient_pink"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+                        <ImageView
+                            android:layout_width="22dp"
+                            android:layout_height="22dp"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_download" />
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="8dp"
+                            android:text="@string/btn_download"
+                            android:textColor="#FFFFFF"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
+            </ScrollView>
+            <LinearLayout
+                android:id="@+id/viewGallery"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent" />
-        </LinearLayout>
-
-        <!-- Barra de navegación inferior -->
+                android:layout_height="match_parent"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView
+                    android:id="@+id/tvGalleryEmpty"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:gravity="center"
+                    android:text="Aun no hay descargas"
+                    android:textColor="#9CA3AF"
+                    android:visibility="gone" />
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvGallery"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent" />
+            </LinearLayout>
+        </FrameLayout>
         <com.google.android.material.bottomnavigation.BottomNavigationView
             android:id="@+id/bottomNav"
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="64dp"
-        android:elevation="8dp"
-            android:background="@color/white_pure"
+            android:background="#0A0A0A"
             app:itemIconTint="@color/pink_primary"
-            app:itemTextColor="@color/pink_primary"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
+            app:itemTextColor="#F9FAFB"
             app:menu="@menu/bottom_nav_menu" />
-
-    </androidx.constraintlayout.widget.ConstraintLayout>
-
-    <!-- Menú Lateral (Navigation Drawer) -->
+    </LinearLayout>
     <LinearLayout
         android:layout_width="280dp"
         android:layout_height="match_parent"
         android:layout_gravity="start"
-        android:background="@color/white_pure"
+        android:background="#0A0A0A"
         android:orientation="vertical"
         android:padding="20dp">
-
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
             android:text="@string/app_name"
             android:textColor="@color/pink_primary"
-            android:textSize="22sp"
+            android:textSize="20sp"
             android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="4dp"
-            android:text="Descargador nativo ultraligero v1.0"
-            android:textColor="@color/text_muted"
-            android:textSize="13sp" />
-
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="16dp"
             android:layout_marginBottom="16dp"
-            android:background="@color/border_light" />
-
+            android:background="#242424" />
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Endpoint API Extractor (Opcional):"
-            android:textColor="@color/text_dark"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
+            android:text="API Endpoint (Opcional)"
+            android:textColor="#9CA3AF"
+            android:textSize="12sp" />
         <EditText
             android:id="@+id/etCustomApiUrl"
             android:layout_width="match_parent"
             android:layout_height="44dp"
             android:layout_marginTop="8dp"
             android:background="@drawable/bg_input_box"
-            android:hint="https://tu-servidor-ytdlp/api"
-            android:inputType="textUri"
-            android:paddingStart="10dp"
-            android:paddingEnd="10dp"
-            android:textColor="@color/text_dark"
-            android:textSize="12sp" />
-
+            android:hint="https://tu-api.com"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:singleLine="true"
+            android:textColor="#F9FAFB"
+            android:textColorHint="#6B7280"
+            android:textSize="13sp" />
         <TextView
             android:id="@+id/btnSaveApiUrl"
             android:layout_width="match_parent"
@@ -295,17 +217,8 @@
             android:background="@drawable/bg_gradient_pink"
             android:gravity="center"
             android:text="Guardar Endpoint"
-            android:textColor="@color/white_pure"
+            android:textColor="#FFFFFF"
             android:textSize="13sp"
             android:textStyle="bold" />
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:text="Soporta enlaces directos (.mp4, .mp3, .png, .jpg) y resolución REST ligera sin procesos en segundo plano."
-            android:textColor="@color/text_muted"
-            android:textSize="12sp" />
     </LinearLayout>
-
 </androidx.drawerlayout.widget.DrawerLayout>

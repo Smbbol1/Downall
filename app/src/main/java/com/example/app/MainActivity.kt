@@ -10,6 +10,7 @@ import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.net.Uri
+import androidx.activity.result.contract.ActivityResultContracts
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
@@ -59,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var viewGallery: View
     private lateinit var rvGallery: RecyclerView
     private lateinit var tvGalleryEmpty: TextView
+    private val attachLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) handleAttachedFile(uri) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -97,6 +99,7 @@ class MainActivity : AppCompatActivity() {
         })
         updatePasteOrClearButton()
 
+        findViewById<LinearLayout>(R.id.btnAttachFile)?.setOnClickListener { attachLauncher.launch(arrayOf("text/plain", "video/*", "audio/*")) }
         btnPaste.setOnClickListener {
             if (etLinkInput.text.toString().isNotBlank()) {
                 etLinkInput.setText("")
@@ -573,6 +576,19 @@ class MainActivity : AppCompatActivity() {
             }
             holder.icon.setImageResource(iconRes)
             holder.btnOpen.setOnClickListener { onOpen(item) }
+        }
+    }
+    private fun handleAttachedFile(uri: Uri) {
+        val mime = contentResolver.getType(uri) ?: ""
+        if (mime.startsWith("text/") || uri.toString().endsWith(".txt", true)) {
+            val urls = contentResolver.openInputStream(uri)?.bufferedReader()?.useLines { l -> l.map { it.trim() }.filter { it.startsWith("http") }.toList() }.orEmpty()
+            if (urls.isEmpty()) { Toast.makeText(this, "Sin enlaces validos en el archivo", Toast.LENGTH_SHORT).show(); return }
+            etLinkInput.setText(urls.first())
+            Toast.makeText(this, "Encontrados ${urls.size} enlace(s). Iniciando primero...", Toast.LENGTH_LONG).show()
+            startAnalysisFlow(urls.first(), getSharedPreferences("downall_prefs", Context.MODE_PRIVATE).getString("api_url", "").orEmpty())
+        } else {
+            val i = Intent(Intent.ACTION_VIEW).apply { setDataAndType(uri, mime.ifEmpty { "*/*" }); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+            startActivity(Intent.createChooser(i, "Abrir archivo multimedia"))
         }
     }
 }

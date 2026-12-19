@@ -54,7 +54,7 @@
         android:background="@drawable/bg_gradient_pink"
         android:gravity="center"
         android:text="@string/btn_save"
-        android:textColor="@color/white_pure"
+        android:textColor="#FFFFFF"
         android:textSize="15sp"
         android:textStyle="bold"
         android:visibility="gone" />
