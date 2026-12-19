@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://android.com"
-    xmlns:aapt="http://android.com"
+<vector xmlns:android="http://schemas.android.com"
+    xmlns:aapt="http://schemas.android.com"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"

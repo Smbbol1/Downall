@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://android.com"
-    xmlns:app="http://android.com"
+<androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com"
+    xmlns:app="http://schemas.android.com"
     android:id="@+id/drawerLayout"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
