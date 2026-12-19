@@ -1,0 +1,359 @@
+=== app/build.gradle.kts ===
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.example.app"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.custom.lintecam"
+        minSdk = 24
+        targetSdk = 34
+        versionCode = 1
+        versionName = "1.0"
+        ndk {
+            abiFilters += "arm64-v8a"
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+}
+
+base {
+    archivesName.set("Lintecam-v1.0")
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.12.0")
+    implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation("com.google.android.material:material:1.11.0")
+    implementation("androidx.constraintlayout:constraintlayout:2.1.4")
+}
+
+=== build.gradle.kts ===
+plugins {
+    id("com.android.application") version "8.9.2" apply false
+    id("org.jetbrains.kotlin.android") version "2.1.20" apply false
+}
+
+=== settings.gradle.kts ===
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = "AndroidBase"
+include(":app")
+
+=== .github/workflows/android-build.yml ===
+name: Build Lintecam Android APK (ARMv8)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v3
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x ./gradlew
+
+      - name: Build Debug APK (ARMv8)
+        run: ./gradlew assembleDebug
+
+      - name: Upload Lintecam APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Lintecam-v1.0-arm64-debug-apk
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+=== .github/workflows/build.yml ===
+name: Build Android APK (Capacitor)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Instalar dependencias web y Capacitor
+        run: |
+          npm install
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+
+      - name: Activar modo SPA en vite.config.ts y compilar
+        run: |
+          cat << 'EOF' > vite.config.ts
+          import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+
+          export default defineConfig({
+            base: './',
+            tanstackStart: {
+              spa: {
+                enabled: true,
+              },
+            },
+          });
+          EOF
+          npm run build
+          cp .output/public/_shell.html .output/public/index.html
+
+      - name: Inicializar Android con Capacitor y compilar APK
+        run: |
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.smbbol1.main1",
+            "appName": "main1",
+            "webDir": ".output/public",
+            "server": {
+              "androidScheme": "https"
+            }
+          }
+          EOF
+          npx cap add android || true
+          npx cap sync android
+          cat << 'EOF' >> android/app/build.gradle
+          configurations.all {
+              exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk7'
+              exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib-jdk8'
+          }
+          EOF
+          cd android
+          chmod +x ./gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: main1-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+
+=== app/src/main/AndroidManifest.xml ===
+<?xml version='1.0' encoding='utf-8'?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example.app">
+    <application android:name=".AppController" android:allowBackup="true" android:icon="@drawable/ic_launcher" android:label="@string/app_name" android:roundIcon="@drawable/ic_launcher" android:supportsRtl="true" android:theme="@style/AppTheme">
+        <activity android:name=".MainActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".CrashActivity" android:exported="false" />
+    </application>
+</manifest>
+=== app/src/main/java/com/example/app/AppController.kt ===
+package com.example.app
+
+import android.app.Application
+import android.content.Intent
+import android.os.Process
+import java.io.PrintWriter
+import java.io.StringWriter
+import kotlin.system.exitProcess
+
+class AppController : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            try {
+                val sw = StringWriter()
+                throwable.printStackTrace(PrintWriter(sw))
+                val report = "Thread: ${thread.name}\n\n$sw"
+                val intent = Intent(this, CrashActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+                    putExtra("CRASH_REPORT", report)
+                }
+                startActivity(intent)
+                Process.killProcess(Process.myPid())
+                exitProcess(10)
+            } catch (e: Exception) {
+                defaultHandler?.uncaughtException(thread, throwable)
+            }
+        }
+    }
+}
+
+=== app/src/main/java/com/example/app/CrashActivity.kt ===
+package com.example.app
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import com.google.android.material.button.MaterialButton
+
+class CrashActivity : AppCompatActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_crash)
+
+        val report = intent.getStringExtra("CRASH_REPORT") ?: "Sin detalles de error."
+        val tvLog = findViewById<TextView>(R.id.tvCrashLog)
+        val btnCopy = findViewById<MaterialButton>(R.id.btnCopyCrash)
+        val btnRestart = findViewById<MaterialButton>(R.id.btnRestartApp)
+
+        tvLog.text = report
+
+        btnCopy.setOnClickListener {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            clipboard.setPrimaryClip(ClipData.newPlainText("Lintecam Crash Report", report))
+            Toast.makeText(this, getString(R.string.msg_copied), Toast.LENGTH_SHORT).show()
+        }
+
+        btnRestart.setOnClickListener {
+            val intent = Intent(this, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            }
+            startActivity(intent)
+            finish()
+        }
+    }
+}
+
+=== app/src/main/java/com/example/app/MainActivity.kt ===
+package com.example.app
+
+import android.os.Bundle
+import android.view.animation.AlphaAnimation
+import android.view.animation.Animation
+import android.widget.RelativeLayout
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.google.android.material.button.MaterialButton
+
+class MainActivity : AppCompatActivity() {
+    private var highGlow = true
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        val root = findViewById<RelativeLayout>(R.id.rootGreenContainer)
+        val tvHola = findViewById<TextView>(R.id.tvHolaCenter)
+        val tvBadge = findViewById<TextView>(R.id.tvGlowBadge)
+        val btnToggle = findViewById<MaterialButton>(R.id.btnToggleGlow)
+
+        val pulse = AlphaAnimation(0.88f, 1.0f).apply {
+            duration = 1400
+            repeatMode = Animation.REVERSE
+            repeatCount = Animation.INFINITE
+        }
+        tvHola.startAnimation(pulse)
+
+        btnToggle.setOnClickListener {
+            highGlow = !highGlow
+            if (highGlow) {
+                root.setBackgroundResource(R.drawable.bg_green_glow)
+                tvBadge.text = getString(R.string.status_glow_active)
+            } else {
+                root.setBackgroundColor(ContextCompat.getColor(this, R.color.green_primary))
+                tvBadge.text = "VERDE SOLIDO ACTIVO"
+            }
+        }
+    }
+}
+
+=== app/src/main/res/values/colors.xml ===
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <color name="green_primary">#00C853</color>
+    <color name="green_glow">#00E676</color>
+    <color name="green_deep">#064E3B</color>
+    <color name="green_surface">#0B6E4F</color>
+    <color name="green_badge_bg">#1AFFFFFF</color>
+    <color name="white_pure">#FFFFFF</color>
+    <color name="white_soft">#E6FFFFFF</color>
+    <color name="crash_bg">#0F172A</color>
+    <color name="crash_card">#1E293B</color>
+    <color name="crash_accent">#F43F5E</color>
+</resources>
+=== app/src/main/res/values/strings.xml ===
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Lintecam</string>
+    <string name="greeting_text">hola</string>
+    <string name="status_glow_active">GLOW VERDE ACTIVO</string>
+    <string name="btn_toggle_glow">Alternar Intensidad Glow</string>
+    <string name="crash_title">Reporte de Error Detectado</string>
+    <string name="crash_subtitle">Lintecam capturo una excepcion inesperada.</string>
+    <string name="btn_copy_error">Copiar Reporte al Portapapeles</string>
+    <string name="btn_restart_app">Reiniciar Aplicacion</string>
+    <string name="msg_copied">Reporte copiado al portapapeles</string>
+</resources>
+=== app/src/main/res/values/styles.xml ===
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <style name="AppTheme" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">@color/green_primary</item>
+        <item name="colorPrimaryVariant">@color/green_deep</item>
+        <item name="colorOnPrimary">@color/white_pure</item>
+        <item name="colorSecondary">@color/green_glow</item>
+        <item name="android:statusBarColor">@color/green_primary</item>
+        <item name="android:navigationBarColor">@color/green_primary</item>
+        <item name="android:windowBackground">@color/green_primary</item>
+    </style>
+</resources>

@@ -1,0 +1,5 @@
+-keep class com.example.app.AppController { *; }
+-keep class com.example.app.CrashActivity { *; }
+-keep class com.example.app.MainActivity { *; }
+-dontwarn okhttp3.**
+-dontwarn okio.**

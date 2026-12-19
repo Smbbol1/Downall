@@ -1,11 +1,21 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Lintecam</string>
-    <string name="greeting_text">hola</string>
-    <string name="status_glow_active">GLOW VERDE ACTIVO</string>
-    <string name="btn_toggle_glow">Alternar Intensidad Glow</string>
+    <string name="app_name">DownAll</string>
+    <string name="toolbar_title">Universal Video Downloader</string>
+    <string name="title_paste_link">Pega un enlace válido</string>
+    <string name="hint_paste_here">Pega el enlace aquí</string>
+    <string name="btn_paste">Pegar</string>
+    <string name="btn_download">Descargar</string>
+    <string name="supported_platforms_label">Actualmente admitimos descargas desde las siguientes plataformas</string>
+    <string name="nav_home">Inicio</string>
+    <string name="nav_gallery">Galería</string>
+    <string name="dialog_wait_title">Por favor espera...</string>
+    <string name="dialog_wait_subtitle">Estamos procesando el enlace</string>
+    <string name="dialog_formats_title">Descargar archivos</string>
+    <string name="btn_save">Guardar</string>
+    <string name="gallery_empty">Aún no hay archivos descargados en Downloads/DownAll</string>
     <string name="crash_title">Reporte de Error Detectado</string>
-    <string name="crash_subtitle">Lintecam capturo una excepcion inesperada.</string>
+    <string name="crash_subtitle">DownAll capturo una excepcion inesperada.</string>
     <string name="btn_copy_error">Copiar Reporte al Portapapeles</string>
     <string name="btn_restart_app">Reiniciar Aplicacion</string>
     <string name="msg_copied">Reporte copiado al portapapeles</string>
