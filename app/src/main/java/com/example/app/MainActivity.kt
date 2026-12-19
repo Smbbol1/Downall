@@ -60,6 +60,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var viewGallery: View
     private lateinit var rvGallery: RecyclerView
     private lateinit var tvGalleryEmpty: TextView
+    private var lastAutoClipUrl = ""
     private val attachLauncher = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) handleAttachedFile(uri) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -590,5 +591,17 @@ class MainActivity : AppCompatActivity() {
             val i = Intent(Intent.ACTION_VIEW).apply { setDataAndType(uri, mime.ifEmpty { "*/*" }); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION) }
             startActivity(Intent.createChooser(i, "Abrir archivo multimedia"))
         }
+    }
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) return
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager ?: return
+        val raw = cm.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()?.trim().orEmpty()
+        val m = Regex("https?://\\S+").find(raw)?.value ?: return
+        if (m == lastAutoClipUrl || m == etLinkInput.text.toString().trim()) return
+        lastAutoClipUrl = m
+        etLinkInput.setText(m)
+        Toast.makeText(this, "Enlace detectado del portapapeles", Toast.LENGTH_SHORT).show()
+        startAnalysisFlow(m, getSharedPreferences("downall_prefs", Context.MODE_PRIVATE).getString("api_url", "").orEmpty())
     }
 }
