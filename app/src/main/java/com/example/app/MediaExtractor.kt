@@ -67,7 +67,8 @@ object MediaExtractor {
                 .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
                 .build()
             client.newCall(req).execute().use { resp ->
-                if (!resp.isSuccessful) return@withContext false
+                val ct=(resp.header("Content-Type")?: "").lowercase()
+                if (!resp.isSuccessful || ct.contains("text/html")) return@withContext false
                 val body = resp.body ?: return@withContext false
                 val total = body.contentLength()
                 var downloaded = 0L
@@ -185,7 +186,7 @@ object MediaExtractor {
                 onProgress(55)
                 val encoded = URLEncoder.encode(cleanUrl, "UTF-8")
                 val req = Request.Builder()
-                    .url("https://tikwm.com")
+                    .url("https://tikwm.com" + encoded + "&hd=1")
                     .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
                     .build()
                 client.newCall(req).execute().use { resp ->
@@ -251,7 +252,7 @@ object MediaExtractor {
         }
 
         onProgress(95)
-        val videoTarget = ogVideo.ifBlank { cleanUrl }
+        val videoTarget = ogVideo
         val imageTarget = ogImage.ifBlank { cleanUrl }
 
         val list = listOf(
