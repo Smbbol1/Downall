@@ -156,7 +156,26 @@
                             android:textSize="13sp"
                             android:textStyle="bold" />
                     </LinearLayout>
-</LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/btnYoutubeAudit"
+                        android:layout_width="match_parent"
+                        android:layout_height="46dp"
+                        android:layout_marginTop="10dp"
+                        android:background="@drawable/bg_input_box"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center"
+                        android:orientation="horizontal">
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Auditor Interno YouTube (Diagnóstico)"
+                            android:textColor="#38BDF8"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </LinearLayout>
             </ScrollView>
             <LinearLayout
                 android:id="@+id/viewGallery"
