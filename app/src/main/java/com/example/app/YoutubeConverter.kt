@@ -15,31 +15,26 @@ data class PlaylistResult(val title: String, val items: List<PlaylistVideoItem>)
 object YoutubeConverter {
 
 
-    suspend fun mergeAudioFilesToMp3(inputs: List<File>, outputFile: File): Boolean {
-        return withContext(Dispatchers.IO) {
-            try {
-                if (inputs.isEmpty()) return@withContext false
-                val listTxt = File(outputFile.parentFile, "concat_${System.currentTimeMillis()}.txt")
-                listTxt.writeText(inputs.joinToString("\n") { "file '" + it.absolutePath.replace("'", "'\\''") + "'" })
-                val nativeDir = AppController.appContext.applicationInfo.nativeLibraryDir
-                val ffmpegBin = File(nativeDir, "libffmpeg.so").absolutePath
-                val pb = ProcessBuilder(ffmpegBin, "-y", "-f", "concat", "-safe", "0", "-i", listTxt.absolutePath, "-vn", "-acodec", "libmp3lame", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-write_xing", "1", outputFile.absolutePath)
-                pb.environment()["LD_LIBRARY_PATH"] = nativeDir
-                pb.redirectErrorStream(true)
-                val proc = pb.start()
-                proc.inputStream.bufferedReader().readText()
-                proc.waitFor()
-                listTxt.delete()
-                if (outputFile.exists() && outputFile.length() > 0) return@withContext true
-                outputFile.outputStream().use { out ->
-                    inputs.filter { it.exists() }.forEach { f -> f.inputStream().use { it.copyTo(out) } }
-                }
-                outputFile.exists() && outputFile.length() > 0
-            } catch (e: Exception) {
-                e.printStackTrace()
-                false
-            }
-        }
+    suspend fun mergeAudioFilesToMp3(inputs: List<File>, outputFile: File): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val valid = inputs.filter { it.exists() && it.length() > 0 }
+            if (valid.isEmpty()) return@withContext false
+            val ctx = AppController.appContext
+            var ff = File(ctx.filesDir, "youtubedl-android/packages/ffmpeg/usr/bin/ffmpeg")
+            if (!ff.exists()) ff = ctx.filesDir.walkTopDown().firstOrNull { it.isFile && it.name == "ffmpeg" } ?: ff
+            if (!ff.exists()) return@withContext false
+            ff.setExecutable(true)
+            val ffLib = File(ff.parentFile?.parentFile, "lib").absolutePath
+            val cmd = mutableListOf(ff.absolutePath, "-y")
+            valid.forEach { cmd.add("-i"); cmd.add(it.absolutePath) }
+            val flt = (0 until valid.size).joinToString("") { "[$it:a]" } + "concat=n=${valid.size}:v=0:a=1[a]"
+            cmd.addAll(listOf("-filter_complex", flt, "-map", "[a]", "-vn", "-acodec", "libmp3lame", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-write_xing", "1", outputFile.absolutePath))
+            val pb = ProcessBuilder(cmd)
+            pb.environment()["LD_LIBRARY_PATH"] = "$ffLib:${ctx.applicationInfo.nativeLibraryDir}"
+            pb.redirectErrorStream(true)
+            val pr = pb.start(); pr.inputStream.bufferedReader().readText(); pr.waitFor()
+            outputFile.exists() && outputFile.length() > 0
+        } catch (e: Exception) { e.printStackTrace(); false }
     }
 
     fun extractPlaylistId(url: String): String {
