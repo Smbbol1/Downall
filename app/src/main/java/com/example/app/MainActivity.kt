@@ -112,7 +112,7 @@ class MainActivity : AppCompatActivity() {
                 startPlaylistFlow(u)
             }
         }
-        findViewById<LinearLayout>(R.id.btnYoutubeConvert)?.setOnClickListener { val u=etLinkInput.text.toString().trim(); if(u.isEmpty()){Toast.makeText(this,"Pega un enlace de YouTube",Toast.LENGTH_SHORT).show()}else{startAnalysisFlow(u,"")} }
+        findViewById<LinearLayout>(R.id.btnYoutubeConvert)?.setOnClickListener { val u=etLinkInput.text.toString().trim(); if(u.isEmpty()){Toast.makeText(this,"Pega un enlace de YouTube",Toast.LENGTH_SHORT).show()}else if (YoutubeConverter.isPlaylistUrl(u)){startPlaylistFlow(u)} else{startAnalysisFlow(u,"")} }
         btnPaste.setOnClickListener {
             if (etLinkInput.text.toString().isNotBlank()) {
                 etLinkInput.setText("")
@@ -134,7 +134,7 @@ class MainActivity : AppCompatActivity() {
                 Toast.makeText(this, "Por favor pega un enlace válido", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            startAnalysisFlow(url, prefs.getString("api_url", "").orEmpty())
+            if (YoutubeConverter.isPlaylistUrl(url)) startPlaylistFlow(url) else startAnalysisFlow(url, prefs.getString("api_url", "").orEmpty())
         }
 
         viewHome.visibility = View.VISIBLE
@@ -755,7 +755,7 @@ class MainActivity : AppCompatActivity() {
                         if (saveTempFileToDownloads(f, name, opt) != null) okCount++
                         f.delete()
                     }
-                    Toast.makeText(this@MainActivity, "Guardados $okCount archivos individuales en DownAll", Toast.LENGTH_LONG).show()
+                    val uLast=files.lastOrNull()?.second?:"Playlist";val opt0=opt;if(okCount>0){val q=contentResolver.query(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,arrayOf(android.provider.MediaStore.MediaColumns._ID),null,null,"_id DESC");var uRes:Uri?=null;if(q!=null&&q.moveToFirst()){uRes=android.content.ContentUris.withAppendedId(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,q.getLong(0));q.close()};if(uRes!=null)showDownloadCompletedDialog(ExtractionResult(uLast,"Playlist completada ($okCount archivos)","",listOf(opt0)),opt0,uRes,null)}
                     if (viewGallery.visibility == View.VISIBLE) loadGalleryFiles()
                 }
             }
@@ -782,7 +782,7 @@ class MainActivity : AppCompatActivity() {
                         val mp3Opt = FormatOption("pl_mp3", "MP3", "", "audio", "mp3", "", "MP3")
                         saveTempFileToDownloads(mergedTemp, mergedName, mp3Opt)
                         mergedTemp.delete()
-                        Toast.makeText(this@MainActivity, "Archivo MP3 global guardado: $mergedName", Toast.LENGTH_LONG).show()
+                        val q2=contentResolver.query(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,arrayOf(android.provider.MediaStore.MediaColumns._ID),null,null,"_id DESC");var uRes2:Uri?=null;if(q2!=null&&q2.moveToFirst()){uRes2=android.content.ContentUris.withAppendedId(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,q2.getLong(0));q2.close()};if(uRes2!=null)showDownloadCompletedDialog(ExtractionResult(mergedName,"Playlist compactada (${files.size} pistas)","",listOf(mp3Opt)),mp3Opt,uRes2,null)
                         if (viewGallery.visibility == View.VISIBLE) loadGalleryFiles()
                     } else {
                         Toast.makeText(this@MainActivity, "Error al compactar en MP3", Toast.LENGTH_LONG).show()
