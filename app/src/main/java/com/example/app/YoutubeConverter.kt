@@ -5,8 +5,51 @@ import com.yausername.youtubedl_android.YoutubeDLRequest
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import org.json.JSONObject
+
+
+data class PlaylistVideoItem(val id: String, val title: String, var selected: Boolean = true)
+data class PlaylistResult(val title: String, val items: List<PlaylistVideoItem>)
 
 object YoutubeConverter {
+
+    fun isPlaylistUrl(url: String): Boolean {
+        val l = url.lowercase()
+        return isYoutubeUrl(l) && l.contains("list=")
+    }
+
+    suspend fun fetchPlaylist(rawUrl: String, onProgress: suspend (Int) -> Unit): PlaylistResult? {
+        return withContext(Dispatchers.IO) {
+            try {
+                onProgress(20)
+                val req = YoutubeDLRequest(rawUrl.trim())
+                req.addOption("--flat-playlist")
+                req.addOption("-J")
+                req.addOption("--no-check-certificates")
+                onProgress(50)
+                val resp = YoutubeDL.getInstance().execute(req, "ytdl_pl")
+                onProgress(85)
+                val root = JSONObject(resp.out.orEmpty())
+                val plTitle = root.optString("title").ifBlank { "Playlist YouTube" }
+                val entries = root.optJSONArray("entries") ?: return@withContext null
+                val list = mutableListOf<PlaylistVideoItem>()
+                for (i in 0 until entries.length()) {
+                    val obj = entries.optJSONObject(i) ?: continue
+                    val vid = obj.optString("id").orEmpty()
+                    val t = obj.optString("title").ifBlank { "Video ${i + 1}" }
+                    if (vid.isNotBlank() && t != "[Private video]" && t != "[Deleted video]") {
+                        list.add(PlaylistVideoItem(vid, t, true))
+                    }
+                }
+                onProgress(100)
+                if (list.isEmpty()) null else PlaylistResult(plTitle, list)
+            } catch (e: Exception) {
+                e.printStackTrace()
+                null
+            }
+        }
+    }
+
     fun isYoutubeUrl(url: String): Boolean {
         val l = url.lowercase()
         return l.contains("youtube.com") || l.contains("youtu.be")

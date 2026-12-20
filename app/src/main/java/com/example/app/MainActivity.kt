@@ -29,6 +29,8 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import android.widget.CheckBox
+import android.widget.RadioButton
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.core.view.GravityCompat
@@ -195,6 +197,21 @@ class MainActivity : AppCompatActivity() {
         )
 
         lifecycleScope.launch {
+            if (YoutubeConverter.isPlaylistUrl(url)) {
+                val pl = YoutubeConverter.fetchPlaylist(url) { pct ->
+                    withContext(Dispatchers.Main) {
+                        progressBar.progress = pct
+                        tvPercent.text = "$pct%"
+                    }
+                }
+                if (progressDialog.isShowing) progressDialog.dismiss()
+                if (pl != null) {
+                    showPlaylistSelectionDialog(pl)
+                } else {
+                    Toast.makeText(this@MainActivity, "No se pudo leer la playlist", Toast.LENGTH_LONG).show()
+                }
+                return@launch
+            }
             val result = MediaExtractor.analyzeUrl(url, customEndpoint) { pct ->
                 withContext(Dispatchers.Main) {
                     progressBar.progress = pct
@@ -615,4 +632,111 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "Enlace detectado del portapapeles", Toast.LENGTH_SHORT).show()
         startAnalysisFlow(m, getSharedPreferences("downall_prefs", Context.MODE_PRIVATE).getString("api_url", "").orEmpty())
     }
+
+    private fun showPlaylistSelectionDialog(pl: PlaylistResult) {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_playlist)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+
+        val tvTitle = dialog.findViewById<TextView>(R.id.tvPlaylistTitle)
+        val btnClose = dialog.findViewById<ImageButton>(R.id.btnClosePlaylist)
+        val rbMp3 = dialog.findViewById<RadioButton>(R.id.rbFormatMp3)
+        val cbAll = dialog.findViewById<CheckBox>(R.id.cbSelectAllPlaylist)
+        val rv = dialog.findViewById<RecyclerView>(R.id.rvPlaylistItems)
+        val btnDown = dialog.findViewById<TextView>(R.id.btnDownloadPlaylist)
+
+        pl.items.forEach { it.selected = true }
+        cbAll.isChecked = true
+        tvTitle.text = "${pl.title} (${pl.items.size})"
+        btnClose.setOnClickListener { dialog.dismiss() }
+
+        rv.layoutManager = LinearLayoutManager(this)
+        val adapter = PlaylistAdapter(pl.items)
+        rv.adapter = adapter
+
+        cbAll.setOnCheckedChangeListener { _, isChecked ->
+            pl.items.forEach { it.selected = isChecked }
+            adapter.notifyDataSetChanged()
+        }
+
+        btnDown.setOnClickListener {
+            val chosen = pl.items.filter { it.selected }
+            if (chosen.isEmpty()) {
+                Toast.makeText(this, "Marca al menos un video", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val isMp3 = rbMp3.isChecked
+            dialog.dismiss()
+            startPlaylistBatchDownload(chosen, isMp3)
+        }
+
+        dialog.show()
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+    }
+
+    private fun startPlaylistBatchDownload(items: List<PlaylistVideoItem>, isMp3: Boolean) {
+        val progressDialog = Dialog(this)
+        progressDialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        progressDialog.setContentView(R.layout.dialog_progress)
+        progressDialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        progressDialog.setCancelable(false)
+
+        val progressBar = progressDialog.findViewById<ProgressBar>(R.id.progressBarLinear)
+        val tvPercent = progressDialog.findViewById<TextView>(R.id.tvProgressPercent)
+        progressDialog.show()
+        progressDialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.88).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+
+        lifecycleScope.launch {
+            var okCount = 0
+            val ext = if (isMp3) "mp3" else "mp4"
+            val mode = if (isMp3) "audio" else "720"
+            val type = if (isMp3) "audio" else "video"
+            val opt = FormatOption("pl_$ext", ext.uppercase(), "", type, ext, "", ext.uppercase())
+
+            items.forEachIndexed { idx, item ->
+                val step = "${idx + 1}/${items.size}"
+                withContext(Dispatchers.Main) {
+                    progressBar.progress = 0
+                    tvPercent.text = "[$step] 0%"
+                }
+                val safe = item.title.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(36).ifBlank { "YT_${item.id}" }
+                val fileName = "${safe}_${System.currentTimeMillis() % 10000}.$ext"
+                val tempFile = File(cacheDir, fileName)
+                val ok = YoutubeConverter.downloadWithYtdl("ytdl://${item.id}|$mode", tempFile) { pct ->
+                    withContext(Dispatchers.Main) {
+                        progressBar.progress = pct
+                        tvPercent.text = "[$step] $pct%"
+                    }
+                }
+                if (ok) {
+                    val saved = saveTempFileToDownloads(tempFile, fileName, opt)
+                    tempFile.delete()
+                    if (saved != null) okCount++
+                }
+            }
+            if (progressDialog.isShowing) progressDialog.dismiss()
+            Toast.makeText(this@MainActivity, "Descargados $okCount de ${items.size} archivos en DownAll", Toast.LENGTH_LONG).show()
+            if (viewGallery.visibility == View.VISIBLE) loadGalleryFiles()
+        }
+    }
+
+    inner class PlaylistAdapter(private val list: List<PlaylistVideoItem>) : RecyclerView.Adapter<PlaylistAdapter.VH>() {
+        inner class VH(v: View) : RecyclerView.ViewHolder(v) {
+            val cb: CheckBox = v.findViewById(R.id.cbPlaylistItem)
+            val tv: TextView = v.findViewById(R.id.tvPlaylistItemTitle)
+        }
+        override fun onCreateViewHolder(p: ViewGroup, t: Int): VH =
+            VH(LayoutInflater.from(p.context).inflate(R.layout.item_playlist, p, false))
+        override fun getItemCount(): Int = list.size
+        override fun onBindViewHolder(h: VH, pos: Int) {
+            val item = list[pos]
+            h.cb.setOnCheckedChangeListener(null)
+            h.cb.isChecked = item.selected
+            h.tv.text = "${pos + 1}. ${item.title}"
+            h.cb.setOnCheckedChangeListener { _, checked -> item.selected = checked }
+            h.itemView.setOnClickListener { h.cb.isChecked = !h.cb.isChecked }
+        }
+    }
+
 }
