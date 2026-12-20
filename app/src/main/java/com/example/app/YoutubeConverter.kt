@@ -2,6 +2,7 @@ package com.example.app
 
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
+import com.yausername.ffmpeg.FFmpeg
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -12,6 +13,24 @@ data class PlaylistVideoItem(val id: String, val title: String, var selected: Bo
 data class PlaylistResult(val title: String, val items: List<PlaylistVideoItem>)
 
 object YoutubeConverter {
+
+
+    suspend fun mergeAudioFilesToMp3(inputs: List<File>, outputFile: File): Boolean {
+        return withContext(Dispatchers.IO) {
+            try {
+                if (inputs.isEmpty()) return@withContext false
+                val listTxt = File(outputFile.parentFile, "concat_${System.currentTimeMillis()}.txt")
+                listTxt.writeText(inputs.joinToString("\n") { "file '" + it.absolutePath.replace("'", "'\\''") + "'" })
+                val cmd = arrayOf("-y", "-f", "concat", "-safe", "0", "-i", listTxt.absolutePath, "-vn", "-acodec", "libmp3lame", "-q:a", "2", outputFile.absolutePath)
+                val res = FFmpeg.getInstance().execute(cmd)
+                listTxt.delete()
+                res.returnCode == 0 && outputFile.exists() && outputFile.length() > 0
+            } catch (e: Exception) {
+                e.printStackTrace()
+                false
+            }
+        }
+    }
 
     fun isPlaylistUrl(url: String): Boolean {
         val l = url.lowercase()

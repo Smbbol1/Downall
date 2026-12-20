@@ -709,7 +709,7 @@ class MainActivity : AppCompatActivity() {
         progressDialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.88).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
 
         lifecycleScope.launch {
-            var okCount = 0
+            val downloaded = mutableListOf<Pair<File, String>>()
             val ext = if (isMp3) "mp3" else "mp4"
             val mode = if (isMp3) "audio" else "720"
             val type = if (isMp3) "audio" else "video"
@@ -730,16 +730,66 @@ class MainActivity : AppCompatActivity() {
                         tvPercent.text = "[$step] $pct%"
                     }
                 }
-                if (ok) {
-                    val saved = saveTempFileToDownloads(tempFile, fileName, opt)
-                    tempFile.delete()
-                    if (saved != null) okCount++
+                if (ok && tempFile.exists()) {
+                    downloaded.add(Pair(tempFile, fileName))
                 }
             }
             if (progressDialog.isShowing) progressDialog.dismiss()
-            Toast.makeText(this@MainActivity, "Descargados $okCount de ${items.size} archivos en DownAll", Toast.LENGTH_LONG).show()
-            if (viewGallery.visibility == View.VISIBLE) loadGalleryFiles()
+            if (downloaded.isEmpty()) {
+                Toast.makeText(this@MainActivity, "No se pudo descargar ningun archivo", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            showPlaylistFinishChoiceDialog(downloaded, opt)
         }
+    }
+
+    private fun showPlaylistFinishChoiceDialog(files: List<Pair<File, String>>, opt: FormatOption) {
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Playlist descargada (${files.size} archivos)")
+            .setMessage("¿Cómo deseas guardar el resultado?")
+            .setCancelable(false)
+            .setPositiveButton("Individual") { _, _ ->
+                lifecycleScope.launch {
+                    var okCount = 0
+                    for ((f, name) in files) {
+                        if (saveTempFileToDownloads(f, name, opt) != null) okCount++
+                        f.delete()
+                    }
+                    Toast.makeText(this@MainActivity, "Guardados $okCount archivos individuales en DownAll", Toast.LENGTH_LONG).show()
+                    if (viewGallery.visibility == View.VISIBLE) loadGalleryFiles()
+                }
+            }
+            .setNegativeButton("Compacto (1 MP3)") { _, _ ->
+                val pDialog = Dialog(this)
+                pDialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+                pDialog.setContentView(R.layout.dialog_progress)
+                pDialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+                pDialog.setCancelable(false)
+                val pBar = pDialog.findViewById<ProgressBar>(R.id.progressBarLinear)
+                val tvPct = pDialog.findViewById<TextView>(R.id.tvProgressPercent)
+                pBar.isIndeterminate = true
+                tvPct.text = "Uniendo en MP3..."
+                pDialog.show()
+                pDialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.88).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+
+                lifecycleScope.launch {
+                    val mergedName = "Playlist_Compacto_${System.currentTimeMillis() % 100000}.mp3"
+                    val mergedTemp = File(cacheDir, mergedName)
+                    val mergedOk = YoutubeConverter.mergeAudioFilesToMp3(files.map { it.first }, mergedTemp)
+                    files.forEach { it.first.delete() }
+                    if (pDialog.isShowing) pDialog.dismiss()
+                    if (mergedOk) {
+                        val mp3Opt = FormatOption("pl_mp3", "MP3", "", "audio", "mp3", "", "MP3")
+                        saveTempFileToDownloads(mergedTemp, mergedName, mp3Opt)
+                        mergedTemp.delete()
+                        Toast.makeText(this@MainActivity, "Archivo MP3 global guardado: $mergedName", Toast.LENGTH_LONG).show()
+                        if (viewGallery.visibility == View.VISIBLE) loadGalleryFiles()
+                    } else {
+                        Toast.makeText(this@MainActivity, "Error al compactar en MP3", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            .show()
     }
 
     inner class PlaylistAdapter(private val list: List<PlaylistVideoItem>) : RecyclerView.Adapter<PlaylistAdapter.VH>() {
