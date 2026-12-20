@@ -10,7 +10,9 @@ import java.io.StringWriter
 import kotlin.system.exitProcess
 
 class AppController : Application() {
+    companion object { lateinit var appContext: android.content.Context }
     override fun onCreate() {
+        appContext = applicationContext
         super.onCreate()
         val defaultHandler = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->

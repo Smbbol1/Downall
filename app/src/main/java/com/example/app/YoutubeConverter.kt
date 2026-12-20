@@ -21,10 +21,14 @@ object YoutubeConverter {
                 if (inputs.isEmpty()) return@withContext false
                 val listTxt = File(outputFile.parentFile, "concat_${System.currentTimeMillis()}.txt")
                 listTxt.writeText(inputs.joinToString("\n") { "file '" + it.absolutePath.replace("'", "'\\''") + "'" })
-                val cmd = arrayOf("-y", "-f", "concat", "-safe", "0", "-i", listTxt.absolutePath, "-vn", "-acodec", "libmp3lame", "-q:a", "2", outputFile.absolutePath)
-                val ff = FFmpeg.getInstance()
-                val m = ff.javaClass.methods.firstOrNull { it.name == "execute" && it.parameterTypes.size == 1 }
-                m?.invoke(ff, cmd)
+                val nativeDir = AppController.appContext.applicationInfo.nativeLibraryDir
+                val ffmpegBin = File(nativeDir, "libffmpeg.so").absolutePath
+                val pb = ProcessBuilder(ffmpegBin, "-y", "-f", "concat", "-safe", "0", "-i", listTxt.absolutePath, "-vn", "-acodec", "libmp3lame", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-write_xing", "1", outputFile.absolutePath)
+                pb.environment()["LD_LIBRARY_PATH"] = nativeDir
+                pb.redirectErrorStream(true)
+                val proc = pb.start()
+                proc.inputStream.bufferedReader().readText()
+                proc.waitFor()
                 listTxt.delete()
                 if (outputFile.exists() && outputFile.length() > 0) return@withContext true
                 outputFile.outputStream().use { out ->
