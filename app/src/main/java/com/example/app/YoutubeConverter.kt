@@ -82,7 +82,7 @@ object YoutubeConverter {
 
             val title = info.name.orEmpty().ifBlank { "YouTube_$vid" }
             val thumb = info.thumbnails.maxByOrNull { it.width }?.url
-                ?: ("https://" + "ytimg.com" + vid + "/hqdefault.jpg")
+                ?: ("https://i." + "ytimg.com" + vid + "/hqdefault.jpg")
 
             val opts = mutableListOf<FormatOption>()
 
