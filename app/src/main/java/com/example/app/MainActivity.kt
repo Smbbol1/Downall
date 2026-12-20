@@ -104,6 +104,14 @@ class MainActivity : AppCompatActivity() {
         updatePasteOrClearButton()
 
         findViewById<LinearLayout>(R.id.btnAttachFile)?.setOnClickListener { attachLauncher.launch(arrayOf("text/plain", "video/*", "audio/*")) }
+        findViewById<LinearLayout>(R.id.btnYoutubePlaylist)?.setOnClickListener {
+            val u = etLinkInput.text.toString().trim()
+            if (u.isEmpty() || !YoutubeConverter.isPlaylistUrl(u)) {
+                Toast.makeText(this, "Pega un enlace de Playlist de YouTube (list=...)", Toast.LENGTH_LONG).show()
+            } else {
+                startPlaylistFlow(u)
+            }
+        }
         findViewById<LinearLayout>(R.id.btnYoutubeConvert)?.setOnClickListener { val u=etLinkInput.text.toString().trim(); if(u.isEmpty()){Toast.makeText(this,"Pega un enlace de YouTube",Toast.LENGTH_SHORT).show()}else{startAnalysisFlow(u,"")} }
         btnPaste.setOnClickListener {
             if (etLinkInput.text.toString().isNotBlank()) {
@@ -197,21 +205,6 @@ class MainActivity : AppCompatActivity() {
         )
 
         lifecycleScope.launch {
-            if (YoutubeConverter.isPlaylistUrl(url)) {
-                val pl = YoutubeConverter.fetchPlaylist(url) { pct ->
-                    withContext(Dispatchers.Main) {
-                        progressBar.progress = pct
-                        tvPercent.text = "$pct%"
-                    }
-                }
-                if (progressDialog.isShowing) progressDialog.dismiss()
-                if (pl != null) {
-                    showPlaylistSelectionDialog(pl)
-                } else {
-                    Toast.makeText(this@MainActivity, "No se pudo leer la playlist", Toast.LENGTH_LONG).show()
-                }
-                return@launch
-            }
             val result = MediaExtractor.analyzeUrl(url, customEndpoint) { pct ->
                 withContext(Dispatchers.Main) {
                     progressBar.progress = pct
@@ -631,6 +624,34 @@ class MainActivity : AppCompatActivity() {
         etLinkInput.setText(m)
         Toast.makeText(this, "Enlace detectado del portapapeles", Toast.LENGTH_SHORT).show()
         startAnalysisFlow(m, getSharedPreferences("downall_prefs", Context.MODE_PRIVATE).getString("api_url", "").orEmpty())
+    }
+
+
+    private fun startPlaylistFlow(url: String) {
+        val progressDialog = Dialog(this)
+        progressDialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        progressDialog.setContentView(R.layout.dialog_progress)
+        progressDialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        progressDialog.setCancelable(false)
+        val progressBar = progressDialog.findViewById<ProgressBar>(R.id.progressBarLinear)
+        val tvPercent = progressDialog.findViewById<TextView>(R.id.tvProgressPercent)
+        progressDialog.show()
+        progressDialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.88).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+
+        lifecycleScope.launch {
+            val pl = YoutubeConverter.fetchPlaylist(url) { pct ->
+                withContext(Dispatchers.Main) {
+                    progressBar.progress = pct
+                    tvPercent.text = "$pct%"
+                }
+            }
+            if (progressDialog.isShowing) progressDialog.dismiss()
+            if (pl != null) {
+                showPlaylistSelectionDialog(pl)
+            } else {
+                Toast.makeText(this@MainActivity, "No se pudo leer la playlist", Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     private fun showPlaylistSelectionDialog(pl: PlaylistResult) {
