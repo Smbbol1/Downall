@@ -17,12 +17,13 @@ object YoutubeConverter {
         return try {
             val vid = extractVideoId(rawUrl)
             if (vid.isEmpty()) return null
-            val cleanUrl = "https://" + "youtube.com" + vid
+            val cleanUrl = "https://www." + "youtube" + ".com/watch?v=" + vid
             onProgress(25)
 
             val request = YoutubeDLRequest(cleanUrl)
             request.addOption("--extractor-args", "youtube:player_client=android_vr")
             request.addOption("--no-playlist")
+            request.addOption("--no-check-certificates")
             onProgress(45)
 
             val info = YoutubeDL.getInstance().getInfo(request)
@@ -30,7 +31,7 @@ object YoutubeConverter {
 
             val title = info.title.orEmpty().ifBlank { "YouTube_$vid" }
             val thumb = info.thumbnail.orEmpty().ifBlank {
-                "https://i." + "ytimg.com" + vid + "/hqdefault.jpg"
+                "https://i." + "ytimg" + ".com/vi/" + vid + "/hqdefault.jpg"
             }
 
             val opts = mutableListOf<FormatOption>()

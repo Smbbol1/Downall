@@ -32,6 +32,7 @@ class AppController : Application() {
         try {
             YoutubeDL.getInstance().init(this)
             FFmpeg.getInstance().init(this)
+            Thread { try { YoutubeDL.getInstance().updateYoutubeDL(this, YoutubeDL.UpdateChannel._STABLE) } catch (_: Exception) {} }.start()
         } catch (e: Exception) {
             e.printStackTrace()
         }
