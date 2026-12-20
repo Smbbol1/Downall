@@ -1,65 +1,9 @@
 package com.example.app
 
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
-import org.schabi.newpipe.extractor.NewPipe
-import org.schabi.newpipe.extractor.ServiceList
-import org.schabi.newpipe.extractor.downloader.Downloader
-import org.schabi.newpipe.extractor.downloader.Request as NpRequest
-import org.schabi.newpipe.extractor.downloader.Response as NpResponse
-import org.schabi.newpipe.extractor.localization.Localization
-import org.schabi.newpipe.extractor.stream.StreamInfo
-import java.util.concurrent.TimeUnit
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
 
 object YoutubeConverter {
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(20, TimeUnit.SECONDS)
-        .readTimeout(30, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .build()
-
-    private var initialized = false
-
-    private fun ensureInit() {
-        if (initialized) return
-        NewPipe.init(object : Downloader() {
-            override fun execute(request: NpRequest): NpResponse {
-                val rb = Request.Builder().url(request.url())
-                request.headers().forEach { (k, vals) ->
-                    vals.forEach { v -> rb.addHeader(k, v) }
-                }
-                if (rb.build().header("User-Agent") == null) {
-                    rb.header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
-                }
-                val bodyBytes = request.dataToSend()
-                if (bodyBytes != null) {
-                    rb.method(request.httpMethod(), bodyBytes.toRequestBody(null))
-                } else if (request.httpMethod() == "POST") {
-                    rb.post(ByteArray(0).toRequestBody(null))
-                } else {
-                    rb.method(request.httpMethod(), null)
-                }
-                client.newCall(rb.build()).execute().use { resp ->
-                    val respHeaders = mutableMapOf<String, MutableList<String>>()
-                    for (i in 0 until resp.headers.size) {
-                        val name = resp.headers.name(i)
-                        val value = resp.headers.value(i)
-                        respHeaders.getOrPut(name) { mutableListOf() }.add(value)
-                    }
-                    return NpResponse(
-                        resp.code,
-                        resp.message,
-                        respHeaders,
-                        resp.body?.string().orEmpty(),
-                        resp.request.url.toString()
-                    )
-                }
-            }
-        }, Localization("es", "US"))
-        initialized = true
-    }
-
     fun isYoutubeUrl(url: String): Boolean {
         val l = url.lowercase()
         return l.contains("youtube.com") || l.contains("youtu.be")
@@ -73,25 +17,31 @@ object YoutubeConverter {
         return try {
             val vid = extractVideoId(rawUrl)
             if (vid.isEmpty()) return null
-            val cleanUrl = "https://" + "www.youtube.com/watch?v=" + vid
-            onProgress(20)
-            ensureInit()
+            val cleanUrl = "https://" + "youtube.com" + vid
+            onProgress(25)
+
+            val request = YoutubeDLRequest(cleanUrl)
+            request.addOption("--extractor-args", "youtube:player_client=android_vr")
+            request.addOption("--no-playlist")
             onProgress(45)
-            val info = StreamInfo.getInfo(ServiceList.YouTube, cleanUrl)
+
+            val info = YoutubeDL.getInstance().getInfo(request)
             onProgress(75)
 
-            val title = info.name.orEmpty().ifBlank { "YouTube_$vid" }
-            val thumb = info.thumbnails.maxByOrNull { it.width }?.url
-                ?: ("https://i." + "ytimg.com" + vid + "/hqdefault.jpg")
+            val title = info.title.orEmpty().ifBlank { "YouTube_$vid" }
+            val thumb = info.thumbnail.orEmpty().ifBlank {
+                "https://i." + "ytimg.com" + vid + "/hqdefault.jpg"
+            }
 
             val opts = mutableListOf<FormatOption>()
+            val formats = info.formats.orEmpty()
 
-            val bestAudio = info.audioStreams
-                .filter { !it.content.isNullOrBlank() }
-                .maxByOrNull { it.averageBitrate }
-            if (bestAudio != null) {
-                val ext = bestAudio.format?.suffix ?: "m4a"
-                val kbps = if (bestAudio.averageBitrate > 0) "${bestAudio.averageBitrate}kbps" else "Alta"
+            val bestAudio = formats
+                .filter { !it.url.isNullOrBlank() && (it.vcodec == "none" || it.vcodec.isNullOrBlank()) && it.acodec != "none" && !it.acodec.isNullOrBlank() }
+                .maxByOrNull { it.abr }
+            if (bestAudio != null && !bestAudio.url.isNullOrBlank()) {
+                val ext = bestAudio.ext.orEmpty().ifBlank { "m4a" }
+                val kbps = if (bestAudio.abr > 0) "${bestAudio.abr.toInt()}kbps" else "Alta"
                 opts.add(
                     FormatOption(
                         "yt_audio_best",
@@ -99,18 +49,18 @@ object YoutubeConverter {
                         "Solo Sonido • Directo YouTube",
                         "audio",
                         ext,
-                        bestAudio.content,
+                        bestAudio.url!!,
                         "AUDIO"
                     )
                 )
             }
 
-            val videoStreams = info.videoStreams
-                .filter { !it.content.isNullOrBlank() && !it.isVideoOnly }
+            val videoStreams = formats
+                .filter { !it.url.isNullOrBlank() && it.vcodec != "none" && !it.vcodec.isNullOrBlank() && it.acodec != "none" && !it.acodec.isNullOrBlank() }
                 .sortedByDescending { it.height }
-            for ((idx, vs) in videoStreams.withIndex()) {
-                val res = vs.resolution.ifBlank { "${vs.height}p" }
-                val ext = vs.format?.suffix ?: "mp4"
+            for ((idx, vf) in videoStreams.withIndex()) {
+                val res = if (vf.height > 0) "${vf.height}p" else vf.formatNote.orEmpty().ifBlank { "HD" }
+                val ext = vf.ext.orEmpty().ifBlank { "mp4" }
                 opts.add(
                     FormatOption(
                         "yt_vid_$idx",
@@ -118,7 +68,7 @@ object YoutubeConverter {
                         "Video + Audio • Directo YouTube",
                         "video",
                         ext,
-                        vs.content,
+                        vf.url!!,
                         res
                     )
                 )

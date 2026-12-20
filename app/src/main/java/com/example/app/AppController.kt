@@ -3,6 +3,8 @@ package com.example.app
 import android.app.Application
 import android.content.Intent
 import android.os.Process
+import com.yausername.ffmpeg.FFmpeg
+import com.yausername.youtubedl_android.YoutubeDL
 import java.io.PrintWriter
 import java.io.StringWriter
 import kotlin.system.exitProcess
@@ -26,6 +28,12 @@ class AppController : Application() {
             } catch (e: Exception) {
                 defaultHandler?.uncaughtException(thread, throwable)
             }
+        }
+        try {
+            YoutubeDL.getInstance().init(this)
+            FFmpeg.getInstance().init(this)
+        } catch (e: Exception) {
+            e.printStackTrace()
         }
     }
 }
