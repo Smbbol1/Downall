@@ -20,17 +20,6 @@ object YoutubeConverter {
             val valid = inputs.filter { it.exists() && it.length() > 0 }
             if (valid.isEmpty()) return@withContext false
             if (outputFile.exists()) outputFile.delete()
-            val norm = valid.indices.joinToString(";") { "[$it:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a$it]" }
-            val cat = valid.indices.joinToString("") { "[a$it]" } + "concat=n=${valid.size}:v=0:a=1[out]"
-            val flt = "$norm;$cat"
-            try {
-                val req = com.yausername.ffmpeg.FFmpegRequest()
-                req.addOption("-y")
-                valid.forEach { req.addOption("-i"); req.addOption(it.absolutePath) }
-                listOf("-filter_complex", flt, "-map", "[out]", "-vn", "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-write_xing", "1", outputFile.absolutePath).forEach { req.addOption(it) }
-                com.yausername.ffmpeg.FFmpeg.getInstance().execute(req, "merge_mp3")
-                if (outputFile.exists() && outputFile.length() > 0) return@withContext true
-            } catch (_: Throwable) {}
             val ctx = AppController.appContext
             val nDir = ctx.applicationInfo.nativeLibraryDir
             var ff = File(nDir, "libffmpeg.so")
@@ -38,9 +27,11 @@ object YoutubeConverter {
             if (!ff.exists()) return@withContext false
             ff.setExecutable(true)
             val libDirs = listOfNotNull(nDir, ff.parentFile?.absolutePath, File(ff.parentFile?.parentFile, "lib").absolutePath).distinct().joinToString(":")
+            val norm = valid.indices.joinToString(";") { "[$it:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a$it]" }
+            val cat = valid.indices.joinToString("") { "[a$it]" } + "concat=n=${valid.size}:v=0:a=1[out]"
             val cmd = mutableListOf(ff.absolutePath, "-y")
             valid.forEach { cmd.add("-i"); cmd.add(it.absolutePath) }
-            cmd.addAll(listOf("-filter_complex", flt, "-map", "[out]", "-vn", "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-write_xing", "1", outputFile.absolutePath))
+            cmd.addAll(listOf("-filter_complex", "$norm;$cat", "-map", "[out]", "-vn", "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-write_xing", "1", outputFile.absolutePath))
             val pb = ProcessBuilder(cmd)
             pb.environment()["LD_LIBRARY_PATH"] = libDirs
             pb.redirectErrorStream(true)
