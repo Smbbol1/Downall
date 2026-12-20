@@ -29,7 +29,7 @@ object YoutubeConverter {
                 onProgress(20)
 
                 val request = YoutubeDLRequest(cleanUrl)
-                request.addOption("--extractor-args", "youtube:player_client=android_vr")
+                
                 request.addOption("--no-playlist")
                 request.addOption("--no-check-certificates")
                 onProgress(45)
@@ -97,7 +97,7 @@ object YoutubeConverter {
             targetFile.parentFile?.listFiles()?.filter { it.name.startsWith(targetFile.nameWithoutExtension + "_yt.") }?.forEach { it.delete() }
 
             val req = YoutubeDLRequest(cleanUrl)
-            req.addOption("--extractor-args", "youtube:player_client=android_vr")
+            
             req.addOption("--no-playlist")
             req.addOption("--no-check-certificates")
             req.addOption("--no-part")
@@ -110,7 +110,7 @@ object YoutubeConverter {
                 req.addOption("--audio-quality", "0")
             } else {
                 val maxH = mode.toIntOrNull() ?: 720
-                req.addOption("-f", "best[height<=$maxH][ext=mp4]/best[ext=mp4]/best")
+                req.addOption("-f", "bestvideo[height<=$maxH][ext=mp4]+bestaudio[ext=m4a]/best[height<=$maxH][ext=mp4]/best")
             }
 
             YoutubeDL.getInstance().execute(req, "ytdl_$vid") { progress, _, _ ->

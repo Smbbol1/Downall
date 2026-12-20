@@ -91,7 +91,7 @@ object YoutubeAuditor {
 
             try {
                 val infoReq = YoutubeDLRequest(testUrl)
-                infoReq.addOption("--extractor-args", "youtube:player_client=android_vr")
+                
                 infoReq.addOption("--no-playlist")
                 infoReq.addOption("--no-check-certificates")
                 val info = YoutubeDL.getInstance().getInfo(infoReq)
@@ -116,7 +116,7 @@ object YoutubeAuditor {
             val outTemplate = File(testOutDir, "prueba_audio.%(ext)s").absolutePath
             try {
                 val dlReq = YoutubeDLRequest(testUrl)
-                dlReq.addOption("--extractor-args", "youtube:player_client=android_vr")
+                
                 dlReq.addOption("--no-playlist")
                 dlReq.addOption("--no-check-certificates")
                 dlReq.addOption("-f", "bestaudio/best")
