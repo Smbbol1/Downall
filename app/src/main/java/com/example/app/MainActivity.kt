@@ -66,6 +66,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
+        findViewById<android.view.View>(R.id.btnYoutubeAudit)?.setOnClickListener { YoutubeAuditor.runAudit(this, findViewById<android.widget.EditText>(R.id.etLinkInput)?.text?.toString().orEmpty()) }
 
         drawerLayout = findViewById(R.id.drawerLayout)
         etLinkInput = findViewById(R.id.etLinkInput)
