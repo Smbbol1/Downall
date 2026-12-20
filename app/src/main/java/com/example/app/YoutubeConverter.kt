@@ -23,7 +23,7 @@ object YoutubeConverter {
         return Regex("(?:v=|youtu\\.be/|shorts/|embed/)([A-Za-z0-9_-]{11})").find(url)?.groupValues?.get(1).orEmpty()
     }
 
-    fun convert(rawUrl: String, onProgress: (Int) -> Unit): ExtractionResult? {
+    suspend fun convert(rawUrl: String, onProgress: suspend (Int) -> Unit): ExtractionResult? {
         val vid = extractVideoId(rawUrl)
         if (vid.isEmpty()) return null
         val cleanUrl = "https://youtube.com" + vid
