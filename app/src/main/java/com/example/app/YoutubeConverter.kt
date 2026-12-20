@@ -59,26 +59,39 @@ object YoutubeConverter {
                 req.addOption("--flat-playlist")
                 req.addOption("--dump-single-json")
                 req.addOption("--ignore-errors")
+                req.addOption("--no-warnings")
                 req.addOption("--no-check-certificates")
+                req.addOption("--extractor-args", "youtube:player_client=android,web")
                 onProgress(50)
                 val resp = YoutubeDL.getInstance().execute(req, "ytdl_pl")
                 onProgress(85)
                 val rawOut = resp.out.orEmpty().trim()
-                val jsonLine = rawOut.lines().lastOrNull { it.trim().startsWith("{") } ?: return@withContext null
-                val root = JSONObject(jsonLine)
-                val plTitle = root.optString("title").ifBlank { "Playlist YouTube" }
-                val entries = root.optJSONArray("entries") ?: return@withContext null
+                val jsonLines = rawOut.lines().map { it.trim() }.filter { it.startsWith("{") }
+                if (jsonLines.isEmpty()) return@withContext null
+                var plTitle = "Playlist Youtube"
                 val list = mutableListOf<PlaylistVideoItem>()
-                for (i in 0 until entries.length()) {
-                    val obj = entries.optJSONObject(i) ?: continue
-                    var vid = obj.optString("id").orEmpty()
-                    if (vid.length != 11) {
-                        val u = obj.optString("url").orEmpty()
-                        vid = extractVideoId(u).ifBlank { vid }
+                val singleRoot = JSONObject(jsonLines.last())
+                plTitle = singleRoot.optString("title").ifBlank { plTitle }
+                val entries = singleRoot.optJSONArray("entries")
+                if (entries != null && entries.length() > 0) {
+                    for (idx in 0 until entries.length()) {
+                        val obj = entries.optJSONObject(idx) ?: continue
+                        var vid = obj.optString("id").orEmpty()
+                        if (vid.length != 11) vid = extractVideoId(obj.optString("url").orEmpty()).ifBlank { vid }
+                        val t = obj.optString("title").ifBlank { "Video ${idx + 1}" }
+                        if (vid.isNotBlank() && !t.contains("Private video", true) && !t.contains("Deleted video", true)) {
+                            list.add(PlaylistVideoItem(vid, t, true))
+                        }
                     }
-                    val t = obj.optString("title").ifBlank { "Video ${i + 1}" }
-                    if (vid.isNotBlank() && !t.contains("Private video", true) && !t.contains("Deleted video", true)) {
-                        list.add(PlaylistVideoItem(vid, t, true))
+                } else {
+                    for ((idx, line) in jsonLines.withIndex()) {
+                        val obj = JSONObject(line)
+                        var vid = obj.optString("id").orEmpty()
+                        if (vid.length != 11) vid = extractVideoId(obj.optString("url").orEmpty()).ifBlank { vid }
+                        val t = obj.optString("title").ifBlank { "Video ${idx + 1}" }
+                        if (vid.length == 11 && !t.contains("Private video", true) && !t.contains("Deleted video", true)) {
+                            list.add(PlaylistVideoItem(vid, t, true))
+                        }
                     }
                 }
                 onProgress(100)
