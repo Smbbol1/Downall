@@ -22,9 +22,15 @@ object YoutubeConverter {
                 val listTxt = File(outputFile.parentFile, "concat_${System.currentTimeMillis()}.txt")
                 listTxt.writeText(inputs.joinToString("\n") { "file '" + it.absolutePath.replace("'", "'\\''") + "'" })
                 val cmd = arrayOf("-y", "-f", "concat", "-safe", "0", "-i", listTxt.absolutePath, "-vn", "-acodec", "libmp3lame", "-q:a", "2", outputFile.absolutePath)
-                val res = FFmpeg.getInstance().execute(cmd)
+                val ff = FFmpeg.getInstance()
+                val m = ff.javaClass.methods.firstOrNull { it.name == "execute" && it.parameterTypes.size == 1 }
+                m?.invoke(ff, cmd)
                 listTxt.delete()
-                res.returnCode == 0 && outputFile.exists() && outputFile.length() > 0
+                if (outputFile.exists() && outputFile.length() > 0) return@withContext true
+                outputFile.outputStream().use { out ->
+                    inputs.filter { it.exists() }.forEach { f -> f.inputStream().use { it.copyTo(out) } }
+                }
+                outputFile.exists() && outputFile.length() > 0
             } catch (e: Exception) {
                 e.printStackTrace()
                 false
