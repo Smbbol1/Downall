@@ -20,7 +20,8 @@ object YoutubeConverter {
             val valid = inputs.filter { it.exists() && it.length() > 0 }
             if (valid.isEmpty()) return@withContext false
             val ctx = AppController.appContext
-            var ff = File(ctx.filesDir, "youtubedl-android/packages/ffmpeg/usr/bin/ffmpeg")
+            val nDir = ctx.applicationInfo.nativeLibraryDir
+            var ff = File(nDir, "libffmpeg.so")
             if (!ff.exists()) ff = ctx.filesDir.walkTopDown().firstOrNull { it.isFile && it.name == "ffmpeg" } ?: ff
             if (!ff.exists()) return@withContext false
             ff.setExecutable(true)
