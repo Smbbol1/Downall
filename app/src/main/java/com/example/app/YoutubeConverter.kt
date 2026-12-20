@@ -1,18 +1,64 @@
 package com.example.app
 
-import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
-import org.json.JSONObject
+import org.schabi.newpipe.extractor.NewPipe
+import org.schabi.newpipe.extractor.ServiceList
+import org.schabi.newpipe.extractor.downloader.Downloader
+import org.schabi.newpipe.extractor.downloader.Request as NpRequest
+import org.schabi.newpipe.extractor.downloader.Response as NpResponse
+import org.schabi.newpipe.extractor.localization.Localization
+import org.schabi.newpipe.extractor.stream.StreamInfo
 import java.util.concurrent.TimeUnit
 
 object YoutubeConverter {
     private val client = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
+        .connectTimeout(20, TimeUnit.SECONDS)
+        .readTimeout(30, TimeUnit.SECONDS)
         .followRedirects(true)
         .build()
+
+    private var initialized = false
+
+    private fun ensureInit() {
+        if (initialized) return
+        NewPipe.init(object : Downloader() {
+            override fun execute(request: NpRequest): NpResponse {
+                val rb = Request.Builder().url(request.url())
+                request.headers().forEach { (k, vals) ->
+                    vals.forEach { v -> rb.addHeader(k, v) }
+                }
+                if (rb.build().header("User-Agent") == null) {
+                    rb.header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+                }
+                val bodyBytes = request.dataToSend()
+                if (bodyBytes != null) {
+                    rb.method(request.httpMethod(), bodyBytes.toRequestBody(null))
+                } else if (request.httpMethod() == "POST") {
+                    rb.post(ByteArray(0).toRequestBody(null))
+                } else {
+                    rb.method(request.httpMethod(), null)
+                }
+                client.newCall(rb.build()).execute().use { resp ->
+                    val respHeaders = mutableMapOf<String, MutableList<String>>()
+                    for (i in 0 until resp.headers.size) {
+                        val name = resp.headers.name(i)
+                        val value = resp.headers.value(i)
+                        respHeaders.getOrPut(name) { mutableListOf() }.add(value)
+                    }
+                    return NpResponse(
+                        resp.code,
+                        resp.message,
+                        respHeaders,
+                        resp.body?.string().orEmpty(),
+                        resp.request.url.toString()
+                    )
+                }
+            }
+        }, Localization("es", "US"))
+        initialized = true
+    }
 
     fun isYoutubeUrl(url: String): Boolean {
         val l = url.lowercase()
@@ -24,152 +70,65 @@ object YoutubeConverter {
     }
 
     suspend fun convert(rawUrl: String, onProgress: suspend (Int) -> Unit): ExtractionResult? {
-        val vid = extractVideoId(rawUrl)
-        if (vid.isEmpty()) return null
-        val cleanUrl = "https://youtube.com"
-        val thumb = "https://ytimg.com"
+        return try {
+            val vid = extractVideoId(rawUrl)
+            if (vid.isEmpty()) return null
+            val cleanUrl = "https://" + "www.youtube.com/watch?v=" + vid
+            onProgress(20)
+            ensureInit()
+            onProgress(45)
+            val info = StreamInfo.getInfo(ServiceList.YouTube, cleanUrl)
+            onProgress(75)
 
-        onProgress(25)
-        val innertube = tryInnertubeMultiClient(vid, thumb)
-        if (innertube != null) { onProgress(100); return innertube }
+            val title = info.name.orEmpty().ifBlank { "YouTube_$vid" }
+            val thumb = info.thumbnails.maxByOrNull { it.width }?.url
+                ?: ("https://" + "ytimg.com" + vid + "/hqdefault.jpg")
 
-        onProgress(55)
-        val cobalt = tryCobalt(cleanUrl, vid, thumb)
-        if (cobalt != null) { onProgress(100); return cobalt }
+            val opts = mutableListOf<FormatOption>()
 
-        onProgress(80)
-        val invidious = tryInvidiousProxy(vid, thumb)
-        if (invidious != null) { onProgress(100); return invidious }
+            val bestAudio = info.audioStreams
+                .filter { !it.content.isNullOrBlank() }
+                .maxByOrNull { it.averageBitrate }
+            if (bestAudio != null) {
+                val ext = bestAudio.format?.suffix ?: "m4a"
+                val kbps = if (bestAudio.averageBitrate > 0) "${bestAudio.averageBitrate}kbps" else "Alta"
+                opts.add(
+                    FormatOption(
+                        "yt_audio_best",
+                        "Audio MP3 / M4A ($kbps)",
+                        "Solo Sonido • Directo YouTube",
+                        "audio",
+                        ext,
+                        bestAudio.content,
+                        "AUDIO"
+                    )
+                )
+            }
 
-        return null
-    }
+            val videoStreams = info.videoStreams
+                .filter { !it.content.isNullOrBlank() && !it.isVideoOnly }
+                .sortedByDescending { it.height }
+            for ((idx, vs) in videoStreams.withIndex()) {
+                val res = vs.resolution.ifBlank { "${vs.height}p" }
+                val ext = vs.format?.suffix ?: "mp4"
+                opts.add(
+                    FormatOption(
+                        "yt_vid_$idx",
+                        "Video MP4 ($res)",
+                        "Video + Audio • Directo YouTube",
+                        "video",
+                        ext,
+                        vs.content,
+                        res
+                    )
+                )
+            }
 
-    private fun tryInnertubeMultiClient(vid: String, thumb: String): ExtractionResult? {
-        val clients = listOf(
-            Triple("IOS", "19.29.1", "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)"),
-            Triple("ANDROID_VR", "1.56.21", "com.google.android.apps.youtube.vr.oculus/1.56.21 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip")
-        )
-        val api = "https://youtube.com"
-        for ((cName, cVer, ua) in clients) {
-            try {
-                val bodyJson = "{\"videoId\":\"$vid\",\"context\":{\"client\":{\"clientName\":\"$cName\",\"clientVersion\":\"$cVer\",\"hl\":\"es\",\"gl\":\"US\"}}}"
-                val req = Request.Builder()
-                    .url(api)
-                    .post(bodyJson.toRequestBody("application/json; charset=utf-8".toMediaType()))
-                    .header("User-Agent", ua)
-                    .header("X-YouTube-Client-Name", if (cName == "IOS") "5" else "28")
-                    .header("X-YouTube-Client-Version", cVer)
-                    .build()
-                client.newCall(req).execute().use { resp ->
-                    if (!resp.isSuccessful) return@use
-                    val j = JSONObject(resp.body?.string().orEmpty())
-                    val status = j.optJSONObject("playabilityStatus")?.optString("status").orEmpty()
-                    if (status != "OK") return@use
-                    val title = j.optJSONObject("videoDetails")?.optString("title").orEmpty().ifBlank { "YouTube_$vid" }
-                    val sd = j.optJSONObject("streamingData") ?: return@use
-                    val opts = mutableListOf<FormatOption>()
-
-                    val afmts = sd.optJSONArray("adaptiveFormats")
-                    if (afmts != null) {
-                        for (i in 0 until afmts.length()) {
-                            val f = afmts.getJSONObject(i)
-                            val u = f.optString("url")
-                            val mime = f.optString("mimeType")
-                            if (u.startsWith("http") && mime.contains("audio/mp4")) {
-                                opts.add(FormatOption("it_mp3_$i", "Audio MP3 / M4A (Alta Calidad)", "Solo Sonido • Directo", "audio", "m4a", u, "AUDIO"))
-                                break
-                            }
-                        }
-                    }
-
-                    val fmts = sd.optJSONArray("formats")
-                    if (fmts != null) {
-                        for (i in 0 until fmts.length()) {
-                            val f = fmts.getJSONObject(i)
-                            val u = f.optString("url")
-                            val q = f.optString("qualityLabel", "HD")
-                            if (u.startsWith("http")) {
-                                opts.add(FormatOption("it_mp4_$i", "Video MP4 ($q)", "Video + Audio • MP4", "video", "mp4", u, q))
-                            }
-                        }
-                    }
-                    if (opts.isNotEmpty()) return ExtractionResult(title, "YouTube • $vid", thumb, opts)
-                }
-            } catch (_: Exception) {}
+            onProgress(100)
+            if (opts.isEmpty()) null else ExtractionResult(title, "YouTube • $vid", thumb, opts)
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
         }
-        return null
-    }
-
-    private fun tryCobalt(cleanUrl: String, vid: String, thumb: String): ExtractionResult? {
-        val apis = listOf("https://cobalt.tools", "https://kwiatekmiki.com")
-        for (api in apis) {
-            try {
-                val opts = mutableListOf<FormatOption>()
-                for ((mode, fmt, id, title, desc) in listOf(
-                    listOf("audio", "mp3", "yt_mp3", "YouTube Audio MP3", "Solo Sonido • 320kbps MP3"),
-                    listOf("auto", "mp4", "yt_mp4", "YouTube Video MP4", "Video HD • MP4 con Audio")
-                )) {
-                    val body = "{\"url\":\"$cleanUrl\",\"downloadMode\":\"$mode\",\"audioFormat\":\"mp3\",\"videoQuality\":\"720\"}"
-                    val req = Request.Builder()
-                        .url(api)
-                        .post(body.toRequestBody("application/json".toMediaType()))
-                        .header("Accept", "application/json")
-                        .header("Content-Type", "application/json")
-                        .header("User-Agent", "Mozilla/5.0")
-                        .build()
-                    client.newCall(req).execute().use { r ->
-                        val j = JSONObject(r.body?.string().orEmpty())
-                        val dl = j.optString("url")
-                        if (dl.startsWith("http")) {
-                            opts.add(FormatOption(id, title, desc, mode, fmt, dl, if (fmt == "mp3") "MP3" else "HD"))
-                        }
-                    }
-                }
-                if (opts.isNotEmpty()) return ExtractionResult("YouTube_$vid", "YouTube • $vid", thumb, opts)
-            } catch (_: Exception) {}
-        }
-        return null
-    }
-
-    private fun tryInvidiousProxy(vid: String, thumb: String): ExtractionResult? {
-        val hosts = listOf("inv.nadeko.net", "invidious.nerdvpn.de", "invidious.jing.rocks", "yt.artemislena.eu")
-        for (h in hosts) {
-            try {
-                val req = Request.Builder()
-                    .url("https://$h/api/v1/videos/$vid")
-                    .header("User-Agent", "Mozilla/5.0")
-                    .build()
-                client.newCall(req).execute().use { r ->
-                    if (!r.isSuccessful) return@use
-                    val j = JSONObject(r.body?.string().orEmpty())
-                    val title = j.optString("title").ifBlank { "YouTube_$vid" }
-                    val opts = mutableListOf<FormatOption>()
-                    val af = j.optJSONArray("adaptiveFormats")
-                    if (af != null) {
-                        for (i in 0 until af.length()) {
-                            val f = af.getJSONObject(i)
-                            val u = f.optString("url")
-                            if (u.startsWith("http") && f.optString("type").contains("audio")) {
-                                opts.add(FormatOption("inv_a_$i", "Audio M4A", "Solo Sonido • Directo", "audio", "m4a", u, "M4A"))
-                                break
-                            }
-                        }
-                    }
-                    val fmts = j.optJSONArray("formatStreams")
-                    if (fmts != null) {
-                        for (i in 0 until fmts.length()) {
-                            val f = fmts.getJSONObject(i)
-                            val u = f.optString("url")
-                            val q = f.optString("qualityLabel", "Video")
-                            if (u.startsWith("http")) {
-                                opts.add(FormatOption("inv_v_$i", "Video MP4 ($q)", "MP4 con Audio", "video", "mp4", u, q))
-                            }
-                        }
-                    }
-                    if (opts.isNotEmpty()) return ExtractionResult(title, "YouTube • $vid", thumb, opts)
-                }
-            } catch (_: Exception) {}
-        }
-        return null
     }
 }
