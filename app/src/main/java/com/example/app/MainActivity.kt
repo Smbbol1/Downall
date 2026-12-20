@@ -268,11 +268,20 @@ class MainActivity : AppCompatActivity() {
             val fileName = "${safeName}_${System.currentTimeMillis() % 10000}.${option.extension}"
             val tempFile = File(cacheDir, fileName)
 
-            val ok = MediaExtractor.downloadFileWithProgress(option.downloadUrl, tempFile) { pct ->
+            val ok = if (option.downloadUrl.startsWith("ytdl://")) {
+                YoutubeConverter.downloadWithYtdl(option.downloadUrl, tempFile) { pct ->
+                    withContext(Dispatchers.Main) {
+                        progressBar.progress = pct
+                        tvPercent.text = "$pct%"
+                    }
+                }
+            } else {
+                MediaExtractor.downloadFileWithProgress(option.downloadUrl, tempFile) { pct ->
                 withContext(Dispatchers.Main) {
                     progressBar.progress = pct
                     tvPercent.text = "$pct%"
                 }
+            }
             }
 
             if (!ok) {
