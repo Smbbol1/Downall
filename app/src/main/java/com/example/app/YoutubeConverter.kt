@@ -25,19 +25,27 @@ object YoutubeConverter {
             if (outputFile.exists()) outputFile.delete()
             val ctx = AppController.appContext
             try { FFmpeg.getInstance().init(ctx) } catch (_: Exception) {}
+            val nDir = ctx.applicationInfo.nativeLibraryDir
+            val roots = listOfNotNull(ctx.noBackupFilesDir, ctx.filesDir, ctx.cacheDir)
+            val allFiles = roots.flatMap { r -> r.walkTopDown().toList() }
+            val ff = allFiles.firstOrNull { it.isFile && it.name == "ffmpeg" && it.canExecute() } ?: File(nDir, "libffmpeg.so")
+            val soDirs = allFiles.filter { it.isFile && (it.name.startsWith("libav") || it.name.startsWith("libsw") || it.name.endsWith(".so")) }.mapNotNull { it.parentFile?.absolutePath }
+            val libDirs = (listOfNotNull(nDir, ff.parentFile?.absolutePath) + soDirs).distinct().joinToString(":")
             val tmpDir = File(ctx.cacheDir, "merge_parts_${System.currentTimeMillis()}").apply { mkdirs() }
             val parts = mutableListOf<File>()
             for ((idx, f) in valid.withIndex()) {
                 val partOut = File(tmpDir, "part_$idx.mp3")
-                val r1 = FFmpeg.getInstance().execute(arrayOf("-y", "-i", f.absolutePath, "-vn", "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "44100", "-ac", "2", partOut.absolutePath))
-                if (partOut.exists() && partOut.length() > 1024) parts.add(partOut) else lastMergeError = "exit=${r1.exitCode} ${r1.err.take(180)}"
+                val pb1 = ProcessBuilder(listOf(ff.absolutePath, "-y", "-i", f.absolutePath, "-vn", "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "44100", "-ac", "2", partOut.absolutePath)).apply { environment()["LD_LIBRARY_PATH"] = libDirs; redirectErrorStream(true) }
+                val pr1 = pb1.start(); val log1 = pr1.inputStream.bufferedReader().readText(); pr1.waitFor()
+                if (partOut.exists() && partOut.length() > 1024) parts.add(partOut) else lastMergeError = log1.takeLast(180)
             }
             if (parts.isEmpty()) { tmpDir.deleteRecursively(); return@withContext false }
             val listFile = File(tmpDir, "concat.txt")
             listFile.writeText(parts.joinToString("\n") { "file '" + it.absolutePath.replace("'", "'\\''") + "'" })
-            val r2 = FFmpeg.getInstance().execute(arrayOf("-y", "-f", "concat", "-safe", "0", "-i", listFile.absolutePath, "-c", "copy", outputFile.absolutePath))
+            val pb2 = ProcessBuilder(listOf(ff.absolutePath, "-y", "-f", "concat", "-safe", "0", "-i", listFile.absolutePath, "-c", "copy", outputFile.absolutePath)).apply { environment()["LD_LIBRARY_PATH"] = libDirs; redirectErrorStream(true) }
+            val pr2 = pb2.start(); val log2 = pr2.inputStream.bufferedReader().readText(); pr2.waitFor()
             tmpDir.deleteRecursively()
-            return@withContext if (outputFile.exists() && outputFile.length() > 1024) true else { lastMergeError = "concat exit=${r2.exitCode} ${r2.err.take(180)}"; false }
+            return@withContext if (outputFile.exists() && outputFile.length() > 1024) true else { lastMergeError = log2.takeLast(180); false }
         } catch (e: Exception) { lastMergeError = e.message ?: "Excepcion FFmpeg"; false }
     }
 
