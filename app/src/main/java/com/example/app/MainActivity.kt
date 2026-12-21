@@ -778,13 +778,27 @@ class MainActivity : AppCompatActivity() {
                     val mergedOk = YoutubeConverter.mergeAudioFilesToMp3(files.map { it.first }, mergedTemp)
                     files.forEach { it.first.delete() }
                     if (pDialog.isShowing) pDialog.dismiss()
-                    if (mergedOk) {
-                        val mp3Opt = FormatOption("pl_mp3", "MP3", "", "audio", "mp3", "", "MP3")
-                        saveTempFileToDownloads(mergedTemp, mergedName, mp3Opt)
-                        mergedTemp.delete()
-                        val q2=contentResolver.query(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,arrayOf(android.provider.MediaStore.MediaColumns._ID),null,null,"_id DESC");var uRes2:Uri?=null;if(q2!=null&&q2.moveToFirst()){uRes2=android.content.ContentUris.withAppendedId(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI,q2.getLong(0));q2.close()};if(uRes2!=null)showDownloadCompletedDialog(ExtractionResult(mergedName,"Playlist compactada (${files.size} pistas)","",listOf(mp3Opt)),mp3Opt,uRes2,null)
-                        if (viewGallery.visibility == View.VISIBLE) loadGalleryFiles()
-                    } else {
+                    if (mergedOk && mergedTemp.exists() && mergedTemp.length() > 0) {
+                                    val mp3Opt = FormatOption("pl_mp3", "MP3", "", "audio", "mp3", "", "MP3")
+                                    var uRes2 = saveTempFileToDownloads(mergedTemp, mergedName, mp3Opt)
+                                    if (uRes2 == null) {
+                                        try {
+                                            val dlDir = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "DownAll")
+                                            if (!dlDir.exists()) dlDir.mkdirs()
+                                            val outF = File(dlDir, mergedName)
+                                            mergedTemp.copyTo(outF, overwrite = true)
+                                            android.media.MediaScannerConnection.scanFile(this@MainActivity, arrayOf(outF.absolutePath), arrayOf("audio/mpeg"), null)
+                                            uRes2 = Uri.fromFile(outF)
+                                        } catch (_: Exception) {}
+                                    }
+                                    if (uRes2 != null) {
+                                        mergedTemp.delete()
+                                        showDownloadCompletedDialog(ExtractionResult(mergedName, "Playlist compactada (${files.size} pistas)", "", listOf(mp3Opt)), mp3Opt, uRes2, null)
+                                        if (viewGallery.visibility == View.VISIBLE) loadGalleryFiles()
+                                    } else {
+                                        Toast.makeText(this@MainActivity, "Error al guardar el MP3 en Descargas", Toast.LENGTH_LONG).show()
+                                    }
+                                } else {
                         Toast.makeText(this@MainActivity, "Error al compactar en MP3", Toast.LENGTH_LONG).show()
                     }
                 }
