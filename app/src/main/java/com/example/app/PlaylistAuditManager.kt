@@ -78,6 +78,7 @@ object PlaylistAuditManager {
                         val td = System.currentTimeMillis() - td0
                         val szKb = if (outFile.exists()) outFile.length() / 1024L else 0L
                         sb.appendLine("Pista ${idx + 1} [${item.id}]: ok=$ok | ${szKb} KB | ${td}ms")
+                        if (!ok && YoutubeConverter.lastDownloadError.isNotBlank()) sb.appendLine("  Err: ${YoutubeConverter.lastDownloadError}")
                         if (ok && outFile.exists() && outFile.length() > 1024) okFiles.add(outFile)
                     }
                     sb.appendLine()

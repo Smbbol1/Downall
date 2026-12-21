@@ -16,6 +16,7 @@ object YoutubeConverter {
 
 
     var lastMergeError: String = ""
+    var lastDownloadError: String = ""
 
     suspend fun mergeAudioFilesToMp3(inputs: List<File>, outputFile: File): Boolean = withContext(Dispatchers.IO) {
         lastMergeError = ""
@@ -137,7 +138,7 @@ object YoutubeConverter {
                 
                 request.addOption("--no-playlist")
                 request.addOption("--no-check-certificates")
-            request.addOption("--extractor-args", "youtube:player_client=android,ios")
+            request.addOption("--extractor-args", "youtube:player_client=android_vr,ios,android")
             request.addOption("--rm-cache-dir")
                 onProgress(45)
 
@@ -208,15 +209,12 @@ object YoutubeConverter {
             req.addOption("--no-playlist")
             req.addOption("--no-check-certificates")
             req.addOption("--no-part")
-            req.addOption("--extractor-args", "youtube:player_client=android,ios")
+            req.addOption("--extractor-args", "youtube:player_client=android_vr,ios,android")
             req.addOption("--rm-cache-dir")
             req.addOption("-o", baseOut.absolutePath)
 
             if (mode == "audio") {
-                req.addOption("-f", "bestaudio/best")
-                req.addOption("-x")
-                req.addOption("--audio-format", "mp3")
-                req.addOption("--audio-quality", "0")
+                req.addOption("-f", "bestaudio[ext=m4a]/bestaudio/best")
             } else {
                 val maxH = mode.toIntOrNull() ?: 720
                 req.addOption("-f", "bestvideo[height<=$maxH][ext=mp4]+bestaudio[ext=m4a]/best[height<=$maxH][ext=mp4]/best")
@@ -231,11 +229,19 @@ object YoutubeConverter {
                 ?.firstOrNull { it.name.startsWith(targetFile.nameWithoutExtension + "_yt.") && it.length() > 1024 }
                 ?: return@withContext false
 
-            produced.copyTo(targetFile, overwrite = true)
+            val okOut = if (mode == "audio" && targetFile.extension.equals("mp3", true) && !produced.extension.equals("mp3", true)) {
+                val conv = mergeAudioFilesToMp3(listOf(produced), targetFile)
+                if (!conv) lastDownloadError = "FFmpeg conv: $lastMergeError"
+                conv
+            } else {
+                produced.copyTo(targetFile, overwrite = true)
+                true
+            }
             produced.delete()
             onProgress(100)
-            targetFile.exists() && targetFile.length() > 1024
+            okOut && targetFile.exists() && targetFile.length() > 1024
         } catch (e: Exception) {
+            lastDownloadError = "${e.javaClass.simpleName}: ${e.message?.take(220)}"
             e.printStackTrace()
             false
         }
