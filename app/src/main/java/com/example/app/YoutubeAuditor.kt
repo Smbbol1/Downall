@@ -99,6 +99,7 @@ object YoutubeAuditor {
                             val outTpl = File(testDir, "p_$idx.%(ext)s").absolutePath
                             val r = YoutubeDLRequest(YoutubeConverter.buildWatchUrl(item.id)).apply {
                                 addOption("--no-playlist"); addOption("--no-check-certificates")
+                                addOption("--extractor-args", "youtube:player_client=android,ios")
                                 addOption("-f", "bestaudio/best"); addOption("-o", outTpl)
                             }
                             try {
