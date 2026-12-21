@@ -189,61 +189,144 @@ object YoutubeConverter {
         }
     }
 
+    private fun fetchDirectAudioUrlInnertube(vid: String): String {
+        val clients = listOf(
+            Triple("TVHTML5_SIMPLY_EMBEDDED_PLAYER", "2.0", "Mozilla/5.0 (SMART-TV; Linux; Tizen 5.0) AppleWebKit/537.36"),
+            Triple("IOS", "19.29.1", "com.google.ios.youtube/19.29.1 (iPhone16,2; U; CPU iOS 17_5_1 like Mac OS X;)")
+        )
+        for ((cName, cVer, ua) in clients) {
+            try {
+                val conn = (java.net.URL("https://youtube.com").openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 12000
+                    readTimeout = 15000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("User-Agent", ua)
+                }
+                val body = "{"videoId":"$vid","context":{"client":{"clientName":"$cName","clientVersion":"$cVer","hl":"es","gl":"US"}}}"
+                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode !in 200..299) continue
+                val json = JSONObject(conn.inputStream.bufferedReader().readText())
+                val formats = json.optJSONObject("streamingData")?.optJSONArray("adaptiveFormats") ?: continue
+                var bestUrl = ""
+                var bestBitrate = -1
+                for (i in 0 until formats.length()) {
+                    val f = formats.optJSONObject(i) ?: continue
+                    val mime = f.optString("mimeType")
+                    val u = f.optString("url")
+                    if (mime.startsWith("audio/") && u.startsWith("http")) {
+                        val br = f.optInt("bitrate", 0)
+                        if (br > bestBitrate) { bestBitrate = br; bestUrl = u }
+                    }
+                }
+                if (bestUrl.isNotEmpty()) return bestUrl
+            } catch (_: Exception) {}
+        }
+        return ""
+    }
+
     suspend fun downloadWithYtdl(
         ytdlSpec: String,
         targetFile: File,
         onProgress: suspend (Int) -> Unit
     ): Boolean = withContext(Dispatchers.IO) {
-        try {
-            val parts = ytdlSpec.removePrefix("ytdl://").split("|")
-            val vid = parts.getOrNull(0).orEmpty()
-            val mode = parts.getOrNull(1).orEmpty()
-            if (vid.isEmpty()) return@withContext false
+        lastDownloadError = ""
+        val parts = ytdlSpec.removePrefix("ytdl://").split("|")
+        val vid = parts.getOrNull(0).orEmpty()
+        val mode = parts.getOrNull(1).orEmpty()
+        if (vid.isEmpty()) return@withContext false
 
-            val cleanUrl = buildWatchUrl(vid)
-            val baseOut = File(targetFile.parentFile, targetFile.nameWithoutExtension + "_yt.%(ext)s")
-            targetFile.parentFile?.listFiles()?.filter { it.name.startsWith(targetFile.nameWithoutExtension + "_yt.") }?.forEach { it.delete() }
+        val cleanUrl = buildWatchUrl(vid)
+        val plans = listOf(
+            "PlanA:tv_downgraded,web_safari,web_embedded" to "tv_downgraded,web_safari,web_embedded",
+            "PlanB:mweb,tv" to "mweb,tv"
+        )
+        val errs = mutableListOf<String>()
 
-            val req = YoutubeDLRequest(cleanUrl)
-            
-            req.addOption("--no-playlist")
-            req.addOption("--no-check-certificates")
-            req.addOption("--no-part")
-            req.addOption("--extractor-args", "youtube:player_client=android_vr,ios,android")
-            req.addOption("--rm-cache-dir")
-            req.addOption("-o", baseOut.absolutePath)
+        for ((label, clientArg) in plans) {
+            try {
+                val baseOut = File(targetFile.parentFile, targetFile.nameWithoutExtension + "_yt.%(ext)s")
+                targetFile.parentFile?.listFiles()?.filter { it.name.startsWith(targetFile.nameWithoutExtension + "_yt.") }?.forEach { it.delete() }
 
-            if (mode == "audio") {
-                req.addOption("-f", "bestaudio[ext=m4a]/bestaudio/best")
-            } else {
-                val maxH = mode.toIntOrNull() ?: 720
-                req.addOption("-f", "bestvideo[height<=$maxH][ext=mp4]+bestaudio[ext=m4a]/best[height<=$maxH][ext=mp4]/best")
+                val req = YoutubeDLRequest(cleanUrl)
+                req.addOption("--no-playlist")
+                req.addOption("--no-check-certificates")
+                req.addOption("--no-part")
+                req.addOption("--rm-cache-dir")
+                req.addOption("--extractor-args", "youtube:player_client=$clientArg")
+                req.addOption("-o", baseOut.absolutePath)
+
+                if (mode == "audio") {
+                    req.addOption("-f", "bestaudio/best")
+                } else {
+                    val maxH = mode.toIntOrNull() ?: 720
+                    req.addOption("-f", "bestvideo[height<=$maxH][ext=mp4]+bestaudio[ext=m4a]/best[height<=$maxH]/best")
+                }
+
+                YoutubeDL.getInstance().execute(req, "ytdl_${vid}_$label") { progress, _, _ ->
+                    kotlinx.coroutines.runBlocking { onProgress(progress.toInt().coerceIn(1, 90)) }
+                }
+
+                val produced = targetFile.parentFile?.listFiles()
+                    ?.firstOrNull { it.name.startsWith(targetFile.nameWithoutExtension + "_yt.") && it.length() > 1024 }
+                if (produced == null) {
+                    errs.add("$label: sin archivo")
+                    continue
+                }
+
+                val okOut = if (mode == "audio" && targetFile.extension.equals("mp3", true) && !produced.extension.equals("mp3", true)) {
+                    val conv = mergeAudioFilesToMp3(listOf(produced), targetFile)
+                    if (!conv) errs.add("FFmpeg: $lastMergeError")
+                    conv
+                } else {
+                    produced.copyTo(targetFile, overwrite = true)
+                    true
+                }
+                produced.delete()
+                if (okOut && targetFile.exists() && targetFile.length() > 1024) {
+                    onProgress(100)
+                    return@withContext true
+                }
+            } catch (e: Exception) {
+                errs.add("$label: ${e.message?.take(120)}")
             }
-
-            YoutubeDL.getInstance().execute(req, "ytdl_$vid") { progress, _, _ ->
-                val pct = progress.toInt().coerceIn(1, 99)
-                kotlinx.coroutines.runBlocking { onProgress(pct) }
-            }
-
-            val produced = targetFile.parentFile?.listFiles()
-                ?.firstOrNull { it.name.startsWith(targetFile.nameWithoutExtension + "_yt.") && it.length() > 1024 }
-                ?: return@withContext false
-
-            val okOut = if (mode == "audio" && targetFile.extension.equals("mp3", true) && !produced.extension.equals("mp3", true)) {
-                val conv = mergeAudioFilesToMp3(listOf(produced), targetFile)
-                if (!conv) lastDownloadError = "FFmpeg conv: $lastMergeError"
-                conv
-            } else {
-                produced.copyTo(targetFile, overwrite = true)
-                true
-            }
-            produced.delete()
-            onProgress(100)
-            okOut && targetFile.exists() && targetFile.length() > 1024
-        } catch (e: Exception) {
-            lastDownloadError = "${e.javaClass.simpleName}: ${e.message?.take(220)}"
-            e.printStackTrace()
-            false
         }
+
+        if (mode == "audio") {
+            try {
+                val directUrl = fetchDirectAudioUrlInnertube(vid)
+                if (directUrl.isNotEmpty()) {
+                    val rawTmp = File(targetFile.parentFile, targetFile.nameWithoutExtension + "_raw.m4a")
+                    val conn = (java.net.URL(directUrl).openConnection() as java.net.HttpURLConnection).apply {
+                        connectTimeout = 15000
+                        readTimeout = 30000
+                        setRequestProperty("User-Agent", "Mozilla/5.0")
+                        setRequestProperty("Referer", "https://www.youtube.com/")
+                    }
+                    if (conn.responseCode in 200..299) {
+                        conn.inputStream.use { inp -> rawTmp.outputStream().use { out -> inp.copyTo(out) } }
+                        if (rawTmp.exists() && rawTmp.length() > 1024) {
+                            val okC = if (targetFile.extension.equals("mp3", true)) mergeAudioFilesToMp3(listOf(rawTmp), targetFile) else { rawTmp.copyTo(targetFile, true); true }
+                            rawTmp.delete()
+                            if (okC && targetFile.exists() && targetFile.length() > 1024) {
+                                onProgress(100)
+                                return@withContext true
+                            }
+                        }
+                    } else {
+                        errs.add("PlanC HTTP ${conn.responseCode}")
+                    }
+                    rawTmp.delete()
+                } else {
+                    errs.add("PlanC: sin stream Innertube")
+                }
+            } catch (e: Exception) {
+                errs.add("PlanC: ${e.message?.take(120)}")
+            }
+        }
+
+        lastDownloadError = errs.joinToString(" | ")
+        false
     }
 }
