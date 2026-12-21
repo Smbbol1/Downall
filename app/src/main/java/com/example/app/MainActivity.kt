@@ -799,7 +799,7 @@ class MainActivity : AppCompatActivity() {
                                         Toast.makeText(this@MainActivity, "Error al guardar el MP3 en Descargas", Toast.LENGTH_LONG).show()
                                     }
                                 } else {
-                        Toast.makeText(this@MainActivity, "Error al compactar en MP3", Toast.LENGTH_LONG).show()
+                        Toast.makeText(this@MainActivity, "Error al compactar: ${YoutubeConverter.lastMergeError.take(90)}", Toast.LENGTH_LONG).show()
                     }
                 }
             }

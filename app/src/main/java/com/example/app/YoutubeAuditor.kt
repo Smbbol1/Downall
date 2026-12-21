@@ -80,64 +80,44 @@ object YoutubeAuditor {
             }
             sb.appendLine()
 
-            // Paso 3: Validacion URL y Extraccion getInfo
-            sb.appendLine("--- PASO 3: EXTRACCION DE METADATOS ---")
-            val inputTrim = rawInputUrl.trim()
-            val extractedId = YoutubeConverter.extractVideoId(inputTrim)
-            val testVid = extractedId.ifBlank { "dQw4w9WgXcQ" }
-            val testUrl = YoutubeConverter.buildWatchUrl(testVid)
-            sb.appendLine("Input usuario: ${inputTrim.ifBlank { "(Vacio - usando video prueba dQw4w9WgXcQ)" }}")
-            sb.appendLine("ID extraido: $extractedId | URL final prueba: $testUrl")
-
-            try {
-                val infoReq = YoutubeDLRequest(testUrl)
-                
-                infoReq.addOption("--no-playlist")
-                infoReq.addOption("--no-check-certificates")
-                val info = YoutubeDL.getInstance().getInfo(infoReq)
-                sb.appendLine("getInfo: OK")
-                sb.appendLine("Titulo: ${info.title}")
-                sb.appendLine("Duracion (s): ${info.duration}")
-                val fmts = info.formats.orEmpty()
-                sb.appendLine("Total formatos detectados: ${fmts.size}")
-                fmts.take(6).forEach { f ->
-                    sb.appendLine("  * id=${f.formatId} ext=${f.ext} vcodec=${f.vcodec} acodec=${f.acodec} h=${f.height} abr=${f.abr}")
+            // Paso 3 y 4: Diagnostico real Playlist + Compactacion MP3
+                sb.appendLine("--- PASO 3: DIAGNOSTICO PLAYLIST Y COMPACTACION ---")
+                val inputTrim = rawInputUrl.trim()
+                val plId = YoutubeConverter.extractPlaylistId(inputTrim)
+                sb.appendLine("Input: $inputTrim")
+                sb.appendLine("Playlist ID extraido: ${plId.ifBlank { "NINGUNO (no es playlist)" }}")
+                if (plId.isNotBlank()) {
+                    val plRes = YoutubeConverter.fetchPlaylist(inputTrim) {}
+                    if (plRes == null) {
+                        sb.appendLine("fetchPlaylist: NULL (Lista privada, vacia o bloqueada)")
+                    } else {
+                        sb.appendLine("Playlist titulo: ${plRes.title} | Videos: ${plRes.items.size}")
+                        plRes.items.take(3).forEachIndexed { idx, it -> sb.appendLine("  ${idx+1}. [${it.id}] ${it.title}") }
+                        val testDir = File(context.cacheDir, "audit_pl").apply { deleteRecursively(); mkdirs() }
+                        val dlFiles = mutableListOf<File>()
+                        for ((idx, item) in plRes.items.take(2).withIndex()) {
+                            val outTpl = File(testDir, "p_$idx.%(ext)s").absolutePath
+                            val r = YoutubeDLRequest(YoutubeConverter.buildWatchUrl(item.id)).apply {
+                                addOption("--no-playlist"); addOption("--no-check-certificates")
+                                addOption("-f", "bestaudio/best"); addOption("-o", outTpl)
+                            }
+                            try {
+                                val resp = YoutubeDL.getInstance().execute(r, "aud_pl_$idx")
+                                val f = testDir.listFiles()?.firstOrNull { it.name.startsWith("p_$idx.") && it.length() > 1024 }
+                                sb.appendLine("Pista ${idx+1} exit=${resp.exitCode} file=${f?.name ?: "NULL"} (${f?.length() ?: 0} B)")
+                                if (f != null) dlFiles.add(f)
+                            } catch (e: Throwable) { sb.appendLine("Pista ${idx+1} ERR: ${e.message}") }
+                        }
+                        val mergedOut = File(testDir, "compacto_test.mp3")
+                        val ok = YoutubeConverter.mergeAudioFilesToMp3(dlFiles, mergedOut)
+                        sb.appendLine("Resultado mergeAudioFilesToMp3: $ok | Size: ${mergedOut.length()} B")
+                        if (!ok) sb.appendLine("lastMergeError: ${YoutubeConverter.lastMergeError}")
+                    }
+                } else {
+                    sb.appendLine("Pega un enlace con list=... arriba para auditar playlist y compactacion.")
                 }
-            } catch (e: Throwable) {
-                sb.appendLine("getInfo ERROR -> ${stackTraceStr(e)}")
-            }
-            sb.appendLine()
 
-            // Paso 4: Prueba real de descarga + conversion MP3
-            sb.appendLine("--- PASO 4: PRUEBA REAL DESCARGA MP3 ---")
-            val testOutDir = File(context.cacheDir, "audit_test")
-            testOutDir.mkdirs()
-            testOutDir.listFiles()?.forEach { it.delete() }
-            val outTemplate = File(testOutDir, "prueba_audio.%(ext)s").absolutePath
-            try {
-                val dlReq = YoutubeDLRequest(testUrl)
-                
-                dlReq.addOption("--no-playlist")
-                dlReq.addOption("--no-check-certificates")
-                dlReq.addOption("-f", "bestaudio/best")
-                dlReq.addOption("-x")
-                dlReq.addOption("--audio-format", "mp3")
-                dlReq.addOption("--audio-quality", "5")
-                dlReq.addOption("-o", outTemplate)
-
-                val resp = YoutubeDL.getInstance().execute(dlReq, "audit_mp3") { pct, _, line ->
-                    if (pct >= 99f) sb.appendLine("Progreso final: $pct% ($line)")
-                }
-                sb.appendLine("ExitCode: ${resp.exitCode}")
-                if (resp.out.isNotBlank()) sb.appendLine("STDOUT: ${resp.out.takeLast(500)}")
-                if (resp.err.isNotBlank()) sb.appendLine("STDERR: ${resp.err.takeLast(500)}")
-                val files = testOutDir.listFiles().orEmpty()
-                sb.appendLine("Archivos generados en cache: ${files.joinToString { "${it.name} (${it.length()} bytes)" }.ifBlank { "NINGUNO" }}")
-            } catch (e: Throwable) {
-                sb.appendLine("Execute MP3 ERROR -> ${stackTraceStr(e)}")
-            }
-
-            val fullReport = sb.toString()
+                val fullReport = sb.toString()
             withContext(Dispatchers.Main) {
                 progressDialog.dismiss()
                 showReportDialog(context, fullReport)

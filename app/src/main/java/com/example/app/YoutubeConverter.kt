@@ -15,29 +15,39 @@ data class PlaylistResult(val title: String, val items: List<PlaylistVideoItem>)
 object YoutubeConverter {
 
 
+    var lastMergeError: String = ""
+
     suspend fun mergeAudioFilesToMp3(inputs: List<File>, outputFile: File): Boolean = withContext(Dispatchers.IO) {
+        lastMergeError = ""
         try {
-            val valid = inputs.filter { it.exists() && it.length() > 0 }
-            if (valid.isEmpty()) return@withContext false
+            val valid = inputs.filter { it.exists() && it.length() > 1024 }
+            if (valid.isEmpty()) { lastMergeError = "Sin pistas validas (${inputs.size})"; return@withContext false }
             if (outputFile.exists()) outputFile.delete()
             val ctx = AppController.appContext
             val nDir = ctx.applicationInfo.nativeLibraryDir
             var ff = File(nDir, "libffmpeg.so")
             if (!ff.exists()) ff = ctx.filesDir.walkTopDown().firstOrNull { it.isFile && it.name == "ffmpeg" } ?: ff
-            if (!ff.exists()) return@withContext false
+            if (!ff.exists()) { lastMergeError = "Binario ffmpeg no encontrado"; return@withContext false }
             ff.setExecutable(true)
             val libDirs = listOfNotNull(nDir, ff.parentFile?.absolutePath, File(ff.parentFile?.parentFile, "lib").absolutePath).distinct().joinToString(":")
-            val norm = valid.indices.joinToString(";") { "[$it:a]aresample=44100,aformat=sample_fmts=fltp:channel_layouts=stereo[a$it]" }
-            val cat = valid.indices.joinToString("") { "[a$it]" } + "concat=n=${valid.size}:v=0:a=1[out]"
-            val cmd = mutableListOf(ff.absolutePath, "-y")
-            valid.forEach { cmd.add("-i"); cmd.add(it.absolutePath) }
-            cmd.addAll(listOf("-filter_complex", "$norm;$cat", "-map", "[out]", "-vn", "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "44100", "-ac", "2", "-write_xing", "1", outputFile.absolutePath))
-            val pb = ProcessBuilder(cmd)
-            pb.environment()["LD_LIBRARY_PATH"] = libDirs
-            pb.redirectErrorStream(true)
-            val pr = pb.start(); pr.inputStream.bufferedReader().readText(); pr.waitFor()
-            outputFile.exists() && outputFile.length() > 0
-        } catch (e: Exception) { e.printStackTrace(); false }
+            val tmpDir = File(ctx.cacheDir, "merge_parts_${System.currentTimeMillis()}").apply { mkdirs() }
+            val parts = mutableListOf<File>()
+            for ((idx, f) in valid.withIndex()) {
+                val partOut = File(tmpDir, "part_$idx.mp3")
+                val c1 = listOf(ff.absolutePath, "-y", "-i", f.absolutePath, "-vn", "-c:a", "libmp3lame", "-b:a", "192k", "-ar", "44100", "-ac", "2", partOut.absolutePath)
+                val pb1 = ProcessBuilder(c1).apply { environment()["LD_LIBRARY_PATH"] = libDirs; redirectErrorStream(true) }
+                val pr1 = pb1.start(); val log1 = pr1.inputStream.bufferedReader().readText(); pr1.waitFor()
+                if (partOut.exists() && partOut.length() > 1024) parts.add(partOut) else lastMergeError = log1.takeLast(180)
+            }
+            if (parts.isEmpty()) { tmpDir.deleteRecursively(); return@withContext false }
+            val listFile = File(tmpDir, "concat.txt")
+            listFile.writeText(parts.joinToString("\n") { "file " + "'" + it.absolutePath.replace("'", "'\\''") + "'" })
+            val c2 = listOf(ff.absolutePath, "-y", "-f", "concat", "-safe", "0", "-i", listFile.absolutePath, "-c", "copy", outputFile.absolutePath)
+            val pb2 = ProcessBuilder(c2).apply { environment()["LD_LIBRARY_PATH"] = libDirs; redirectErrorStream(true) }
+            val pr2 = pb2.start(); val log2 = pr2.inputStream.bufferedReader().readText(); pr2.waitFor()
+            tmpDir.deleteRecursively()
+            if (outputFile.exists() && outputFile.length() > 1024) true else { lastMergeError = log2.takeLast(180); false }
+        } catch (e: Exception) { lastMergeError = e.message ?: "Excepcion FFmpeg"; false }
     }
 
     fun extractPlaylistId(url: String): String {
