@@ -77,7 +77,7 @@ object YoutubeConverter {
                 onProgress(85)
                 val rawOut = resp.out.orEmpty().trim()
                 val jsonLines = rawOut.lines().map { it.trim() }.filter { it.startsWith("{") }
-                if (jsonLines.isEmpty()) return@withContext null
+                if (jsonLines.isEmpty()) return@withContext fetchPlaylistDirectHtml(listId)
                 var plTitle = "Playlist Youtube"
                 val list = mutableListOf<PlaylistVideoItem>()
                 val singleRoot = JSONObject(jsonLines.last())
@@ -105,7 +105,7 @@ object YoutubeConverter {
                     }
                 }
                 onProgress(100)
-                if (list.isEmpty()) null else PlaylistResult(plTitle, list)
+                if (list.isEmpty()) fetchPlaylistDirectHtml(listId) else PlaylistResult(plTitle, list)
             } catch (e: Exception) {
                 e.printStackTrace()
                 null
@@ -187,6 +187,30 @@ object YoutubeConverter {
                 null
             }
         }
+    }
+
+    private fun fetchPlaylistDirectHtml(listId: String): PlaylistResult? {
+        return try {
+            val conn = (java.net.URL("https://youtube.com").openConnection() as java.net.HttpURLConnection).apply {
+                connectTimeout = 12000
+                readTimeout = 15000
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36")
+                setRequestProperty("Accept-Language", "es-ES,es;q=0.9,en;q=0.8")
+            }
+            if (conn.responseCode !in 200..299) return null
+            val html = conn.inputStream.bufferedReader().readText()
+            val titleMatch = Regex("<title>(.*?)</title>").find(html)?.groupValues?.get(1)?.replace(" - YouTube", "")?.trim().orEmpty()
+            val plTitle = titleMatch.ifBlank { "Playlist YouTube" }
+            val list = mutableListOf<PlaylistVideoItem>()
+            val seen = HashSet<String>()
+            val rx = Regex(""playlistVideoRenderer":\{"videoId":"([A-Za-z0-9_-]{11})".*?"title":\{"runs":\[\{"text":"(.*?)"")
+            for (m in rx.findAll(html)) {
+                val vid = m.groupValues[1]
+                val t = m.groupValues[2].replace("\u0026", "&").replace("\"", """)
+                if (seen.add(vid)) list.add(PlaylistVideoItem(vid, t.ifBlank { "Video $vid" }, true))
+            }
+            if (list.isEmpty()) null else PlaylistResult(plTitle, list)
+        } catch (_: Exception) { null }
     }
 
     private fun fetchDirectAudioUrlInnertube(vid: String): String {

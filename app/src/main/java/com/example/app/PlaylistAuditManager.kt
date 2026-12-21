@@ -59,19 +59,22 @@ object PlaylistAuditManager {
                 val pl = if (listId.isNotBlank()) YoutubeConverter.fetchPlaylist(targetUrl) {} else null
                 val tPl = System.currentTimeMillis() - t0
 
-                if (pl == null || pl.items.isEmpty()) {
-                    sb.appendLine("Estado Playlist: FALLO en ${tPl}ms (privada, vacia o bloqueada)")
+                val testItems = if (pl == null || pl.items.isEmpty()) {
+                    sb.appendLine("Estado Playlist: FALLO en ${tPl}ms (usando 2 pistas de respaldo)")
+                    listOf(PlaylistVideoItem("GX1v8jOtIDI", "Fell by Twilight - No place like Home"), PlaylistVideoItem("XdQ2A_U4M90", "Fell by Twilight - Promise"))
                 } else {
                     sb.appendLine("Estado Playlist: OK en ${tPl}ms")
                     sb.appendLine("Titulo: ${pl.title}")
                     sb.appendLine("Total videos: ${pl.items.size}")
                     pl.items.take(5).forEachIndexed { i, v -> sb.appendLine("  ${i + 1}. [${v.id}] ${v.title}") }
-                    sb.appendLine()
-
+                    pl.items.take(2)
+                }
+                sb.appendLine()
+                run {
                     sb.appendLine("--- 2. DESCARGA REAL (2 PISTAS) ---")
                     val auditDir = File(context.cacheDir, "audit_pl_${System.currentTimeMillis()}").apply { mkdirs() }
                     val okFiles = mutableListOf<File>()
-                    pl.items.take(2).forEachIndexed { idx, item ->
+                    testItems.forEachIndexed { idx, item ->
                         val outFile = File(auditDir, "track_${idx + 1}_${item.id}.mp3")
                         val td0 = System.currentTimeMillis()
                         val ok = YoutubeConverter.downloadWithYtdl("ytdl://${item.id}|audio", outFile) {}
