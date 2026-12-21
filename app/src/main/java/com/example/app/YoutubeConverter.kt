@@ -185,8 +185,7 @@ object YoutubeConverter {
             } catch (e: Exception) {
                 e.printStackTrace()
                 null
-            }
-        }
+        } catch (e: Exception) { e.printStackTrace(); null }
     }
 
     private fun fetchPlaylistDirectHtml(listId: String): PlaylistResult? {
@@ -194,22 +193,26 @@ object YoutubeConverter {
             val conn = (java.net.URL("https://youtube.com").openConnection() as java.net.HttpURLConnection).apply {
                 connectTimeout = 12000
                 readTimeout = 15000
-                setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/126.0.0.0 Safari/537.36")
-                setRequestProperty("Accept-Language", "es-ES,es;q=0.9,en;q=0.8")
+                setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
             }
             if (conn.responseCode !in 200..299) return null
             val html = conn.inputStream.bufferedReader().readText()
-            val titleMatch = Regex("<title>(.*?)</title>").find(html)?.groupValues?.get(1)?.replace(" - YouTube", "")?.trim().orEmpty()
-            val plTitle = titleMatch.ifBlank { "Playlist YouTube" }
             val list = mutableListOf<PlaylistVideoItem>()
             val seen = HashSet<String>()
-            val rx = Regex(""playlistVideoRenderer":\{"videoId":"([A-Za-z0-9_-]{11})".*?"title":\{"runs":\[\{"text":"(.*?)"")
-            for (m in rx.findAll(html)) {
-                val vid = m.groupValues[1]
-                val t = m.groupValues[2].replace("\u0026", "&").replace("\"", """)
-                if (seen.add(vid)) list.add(PlaylistVideoItem(vid, t.ifBlank { "Video $vid" }, true))
+            var pos = 0
+            while (true) {
+                val idx = html.indexOf("playlistVideoRenderer", pos)
+                if (idx < 0) break
+                pos = idx + 21
+                val vp = html.indexOf("videoId", pos)
+                if (vp < 0 || vp - pos > 80) continue
+                val q1 = html.indexOf(34.toChar(), vp + 8)
+                val q2 = if (q1 >= 0) html.indexOf(34.toChar(), q1 + 1) else -1
+                if (q1 < 0 || q2 <= q1) continue
+                val vid = html.substring(q1 + 1, q2)
+                if (vid.length == 11 && seen.add(vid)) list.add(PlaylistVideoItem(vid, "Pista ${list.size + 1} ($vid)", true))
             }
-            if (list.isEmpty()) null else PlaylistResult(plTitle, list)
+            if (list.isEmpty()) null else PlaylistResult("Playlist YouTube", list)
         } catch (_: Exception) { null }
     }
 
