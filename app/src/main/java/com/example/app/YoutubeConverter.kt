@@ -204,7 +204,7 @@ object YoutubeConverter {
                     setRequestProperty("Content-Type", "application/json")
                     setRequestProperty("User-Agent", ua)
                 }
-                val body = "{"videoId":"$vid","context":{"client":{"clientName":"$cName","clientVersion":"$cVer","hl":"es","gl":"US"}}}"
+                val body = JSONObject().put("videoId", vid).put("context", JSONObject().put("client", JSONObject().put("clientName", cName).put("clientVersion", cVer).put("hl", "es").put("gl", "US"))).toString()
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
                 if (conn.responseCode !in 200..299) continue
                 val json = JSONObject(conn.inputStream.bufferedReader().readText())
