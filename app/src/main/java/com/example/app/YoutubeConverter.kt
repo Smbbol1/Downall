@@ -29,7 +29,8 @@ object YoutubeConverter {
             if (!ff.exists()) ff = ctx.filesDir.walkTopDown().firstOrNull { it.isFile && it.name == "ffmpeg" } ?: ff
             if (!ff.exists()) { lastMergeError = "Binario ffmpeg no encontrado"; return@withContext false }
             ff.setExecutable(true)
-            val libDirs = listOfNotNull(nDir, ff.parentFile?.absolutePath, File(ff.parentFile?.parentFile, "lib").absolutePath).distinct().joinToString(":")
+            val soDirs = ctx.filesDir.walkTopDown().filter { it.isFile && (it.name == "libavdevice.so" || it.name.endsWith(".so")) }.mapNotNull { it.parentFile?.absolutePath }.toList()
+            val libDirs = (listOfNotNull(nDir, ff.parentFile?.absolutePath) + soDirs).distinct().joinToString(":")
             val tmpDir = File(ctx.cacheDir, "merge_parts_${System.currentTimeMillis()}").apply { mkdirs() }
             val parts = mutableListOf<File>()
             for ((idx, f) in valid.withIndex()) {
