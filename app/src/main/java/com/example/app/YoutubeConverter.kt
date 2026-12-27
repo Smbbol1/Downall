@@ -190,7 +190,6 @@ object YoutubeConverter {
                 e.printStackTrace()
                 null
             }
-    }
 
     private fun fetchPlaylistDirectHtml(listId: String): PlaylistResult? {
         return try {
@@ -360,3 +359,4 @@ object YoutubeConverter {
         lastDownloadError = errs.joinToString(" | ")
         false
     }
+}
