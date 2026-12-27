@@ -279,7 +279,7 @@ class MainActivity : AppCompatActivity() {
             val fileName = "${safeName}_${System.currentTimeMillis() % 10000}.${option.extension}"
             val tempFile = File(cacheDir, fileName)
 
-            val ok = if (option.downloadUrl.startsWith("ytdl://")) {
+            val ok = if (option.downloadUrl.startsWith("ytdl://") || option.downloadUrl.startsWith("ytdlurl://")) {
                 YoutubeConverter.downloadWithYtdl(option.downloadUrl, tempFile) { pct ->
                     withContext(Dispatchers.Main) {
                         progressBar.progress = pct

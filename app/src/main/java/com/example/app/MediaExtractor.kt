@@ -231,6 +231,8 @@ object MediaExtractor {
             }
         }
 
+        val soc = YoutubeConverter.extractSocialWithYtdl(cleanUrl, onProgress)
+        if (soc != null) return@withContext soc
         onProgress(75)
         var resolvedTitle = "Video_DownAll_${System.currentTimeMillis() / 1000}"
         var resolvedDesc = cleanUrl
@@ -268,13 +270,10 @@ object MediaExtractor {
         val videoTarget = ogVideo
         val imageTarget = ogImage.ifBlank { cleanUrl }
 
-        val list = listOf(
-            FormatOption("hd", "Video HD", "Alta Definición • MP4", "video", "mp4", videoTarget, "HD"),
-            FormatOption("sd", "Video SD", "Estándar • MP4", "video", "mp4", videoTarget, "SD"),
-            FormatOption("mp3", "Audio mp3", "Pista de Audio • MP3", "audio", "mp3", videoTarget, "MP3"),
-            FormatOption("pic", "Picture png", "Miniatura • PNG", "image", "png", imageTarget, "PNG")
-        )
-
+        val list = mutableListOf<FormatOption>()
+        if (ogVideo.isNotBlank()) { list.add(FormatOption("hd","Video HD","MP4","video","mp4",ogVideo,"HD")); list.add(FormatOption("mp3","Audio mp3","MP3","audio","mp3",ogVideo,"MP3")) }
+        if (ogImage.isNotBlank()) list.add(FormatOption("pic","Picture png","PNG","image","png",ogImage,"PNG"))
+        if (list.isEmpty()) throw Exception("Sin medios extraibles")
         onProgress(100)
         ExtractionResult(resolvedTitle, resolvedDesc, ogImage, list)
     }

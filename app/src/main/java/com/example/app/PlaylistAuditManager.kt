@@ -99,6 +99,16 @@ object PlaylistAuditManager {
                         if (!mOk) sb.appendLine("Detalle error FFmpeg: ${YoutubeConverter.lastMergeError}")
                     }
                     auditDir.deleteRecursively()
+                sb.appendLine()
+                sb.appendLine("--- 4. PRUEBA INTERNA MULTI-RED ---")
+                val nets = mutableListOf("TikTok" to "https://tiktok.com", "Facebook" to "https://facebook.com", "Instagram" to "https://instagram.com", "X_Twitter" to "https://x.com", "Pinterest" to "https://pinterest.com", "YouTube" to "https://youtube.com")
+                if (rawUrl.isNotBlank() && !YoutubeConverter.isPlaylistUrl(rawUrl)) nets.add(0, "Link_Usuario" to rawUrl.trim())
+                for ((name, u) in nets) { val ts = System.currentTimeMillis(); val res = runCatching { MediaExtractor.analyzeUrl(u, "") {} }.getOrNull(); val dt = System.currentTimeMillis() - ts; val okN = res != null && res.options.any { it.downloadUrl.isNotBlank() }; sb.appendLine("$name: ok=$okN | opts=${res?.options?.size ?: 0} | ${dt}ms | ${res?.title?.take(28) ?: "ERR"}") }
+                sb.appendLine()
+                sb.appendLine("--- 4. PRUEBA INTERNA MULTI-RED ---")
+                val nets = mutableListOf("TikTok" to "https://tiktok.com", "Facebook" to "https://facebook.com", "Instagram" to "https://instagram.com", "X_Twitter" to "https://x.com", "Pinterest" to "https://pinterest.com", "YouTube" to "https://youtube.com")
+                if (rawUrl.isNotBlank() && !YoutubeConverter.isPlaylistUrl(rawUrl)) nets.add(0, "Link_Usuario" to rawUrl.trim())
+                for ((name, u) in nets) { val ts = System.currentTimeMillis(); val res = runCatching { MediaExtractor.analyzeUrl(u, "") {} }.getOrNull(); val dt = System.currentTimeMillis() - ts; val okN = res != null && res.options.any { it.downloadUrl.isNotBlank() }; sb.appendLine("$name: ok=$okN | opts=${res?.options?.size ?: 0} | ${dt}ms | ${res?.title?.take(28) ?: "ERR"}") }
                 }
             } catch (e: Throwable) {
                 sb.appendLine("EXCEPCION GENERAL: ${e.javaClass.simpleName}: ${e.message}")

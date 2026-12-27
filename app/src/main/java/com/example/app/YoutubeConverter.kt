@@ -113,6 +113,11 @@ object YoutubeConverter {
         }
     }
 
+    suspend fun extractSocialWithYtdl(u: String, pr: suspend (Int)->Unit): ExtractionResult? = withContext(Dispatchers.IO) {
+        try { pr(35); val r = YoutubeDLRequest(u); r.addOption("--no-playlist"); r.addOption("--no-check-certificates"); r.addOption("--rm-cache-dir"); val i = YoutubeDL.getInstance().getInfo(r); pr(80); val t = i.title.orEmpty().ifBlank { "Media_DownAll" }; val th = i.thumbnail.orEmpty(); val e = java.net.URLEncoder.encode(u, "UTF-8"); val o = listOf(FormatOption("soc_hd","Video MP4 HD","Calidad Alta","video","mp4","ytdlurl://$e|720","HD"),FormatOption("soc_sd","Video MP4 SD","Calidad Ligera","video","mp4","ytdlurl://$e|480","480p"),FormatOption("soc_mp3","Audio MP3","Solo Sonido","audio","mp3","ytdlurl://$e|audio","MP3")); pr(100); ExtractionResult(t, u, th, o) } catch (_: Exception) { null }
+    }
+    }
+
     fun isYoutubeUrl(url: String): Boolean {
         val l = url.lowercase()
         return l.contains("youtube.com") || l.contains("youtu.be")
@@ -131,7 +136,7 @@ object YoutubeConverter {
             try {
                 val vid = extractVideoId(rawUrl)
                 if (vid.isEmpty()) return@withContext null
-                val cleanUrl = buildWatchUrl(vid)
+                val cleanUrl = if (isDir) java.net.URLDecoder.decode(vid, "UTF-8") else buildWatchUrl(vid)
                 onProgress(20)
 
                 val request = YoutubeDLRequest(cleanUrl)
@@ -259,7 +264,7 @@ object YoutubeConverter {
         onProgress: suspend (Int) -> Unit
     ): Boolean = withContext(Dispatchers.IO) {
         lastDownloadError = ""
-        val parts = ytdlSpec.removePrefix("ytdl://").split("|")
+        val isDir = ytdlSpec.startsWith("ytdlurl://"); val parts = ytdlSpec.removePrefix("ytdlurl://").removePrefix("ytdl://").split("|")
         val vid = parts.getOrNull(0).orEmpty()
         val mode = parts.getOrNull(1).orEmpty()
         if (vid.isEmpty()) return@withContext false
@@ -281,7 +286,7 @@ object YoutubeConverter {
                 req.addOption("--no-check-certificates")
                 req.addOption("--no-part")
                 req.addOption("--rm-cache-dir")
-                req.addOption("--extractor-args", "youtube:player_client=$clientArg")
+                if (!isDir) req.addOption("--extractor-args", "youtube:player_client=$clientArg")
                 req.addOption("-o", baseOut.absolutePath)
 
                 if (mode == "audio") {
