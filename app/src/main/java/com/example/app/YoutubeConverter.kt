@@ -116,7 +116,6 @@ object YoutubeConverter {
     suspend fun extractSocialWithYtdl(u: String, pr: suspend (Int)->Unit): ExtractionResult? = withContext(Dispatchers.IO) {
         try { pr(35); val r = YoutubeDLRequest(u); r.addOption("--no-playlist"); r.addOption("--no-check-certificates"); r.addOption("--rm-cache-dir"); val i = YoutubeDL.getInstance().getInfo(r); pr(80); val t = i.title.orEmpty().ifBlank { "Media_DownAll" }; val th = i.thumbnail.orEmpty(); val e = java.net.URLEncoder.encode(u, "UTF-8"); val o = listOf(FormatOption("soc_hd","Video MP4 HD","Calidad Alta","video","mp4","ytdlurl://$e|720","HD"),FormatOption("soc_sd","Video MP4 SD","Calidad Ligera","video","mp4","ytdlurl://$e|480","480p"),FormatOption("soc_mp3","Audio MP3","Solo Sonido","audio","mp3","ytdlurl://$e|audio","MP3")); pr(100); ExtractionResult(t, u, th, o) } catch (_: Exception) { null }
     }
-    }
 
     fun isYoutubeUrl(url: String): Boolean {
         val l = url.lowercase()
@@ -191,7 +190,7 @@ object YoutubeConverter {
                 e.printStackTrace()
                 null
             }
-        }
+    }
 
     private fun fetchPlaylistDirectHtml(listId: String): PlaylistResult? {
         return try {
@@ -361,4 +360,3 @@ object YoutubeConverter {
         lastDownloadError = errs.joinToString(" | ")
         false
     }
-}
