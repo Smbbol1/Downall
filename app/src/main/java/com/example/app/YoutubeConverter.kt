@@ -136,7 +136,7 @@ object YoutubeConverter {
             try {
                 val vid = extractVideoId(rawUrl)
                 if (vid.isEmpty()) return@withContext null
-                val cleanUrl = if (isDir) java.net.URLDecoder.decode(vid, "UTF-8") else buildWatchUrl(vid)
+                val cleanUrl = buildWatchUrl(vid)
                 onProgress(20)
 
                 val request = YoutubeDLRequest(cleanUrl)
@@ -190,8 +190,8 @@ object YoutubeConverter {
             } catch (e: Exception) {
                 e.printStackTrace()
                 null
-        } catch (e: Exception) { e.printStackTrace(); null }
-    }
+            }
+        }
 
     private fun fetchPlaylistDirectHtml(listId: String): PlaylistResult? {
         return try {
@@ -307,12 +307,12 @@ object YoutubeConverter {
                     continue
                 }
 
-                val okOut = if (mode == "audio" && targetFile.extension.equals("mp3", true) && !produced.extension.equals("mp3", true)) {
-                    val conv = mergeAudioFilesToMp3(listOf(produced), targetFile)
+                val okOut = if (mode == "audio" && targetFile.extension.equals("mp3", true) && !produced!!.extension.equals("mp3", true)) {
+                    val conv = mergeAudioFilesToMp3(listOf(produced!!), targetFile)
                     if (!conv) errs.add("FFmpeg: $lastMergeError")
                     conv
                 } else {
-                    produced.copyTo(targetFile, overwrite = true)
+                    produced!!.copyTo(targetFile, overwrite = true)
                     true
                 }
                 produced.delete()
