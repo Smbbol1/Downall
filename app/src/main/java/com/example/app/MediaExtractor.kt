@@ -273,7 +273,7 @@ object MediaExtractor {
         val list = mutableListOf<FormatOption>()
         if (ogVideo.isNotBlank()) { list.add(FormatOption("hd","Video HD","MP4","video","mp4",ogVideo,"HD")); list.add(FormatOption("mp3","Audio mp3","MP3","audio","mp3",ogVideo,"MP3")) }
         if (ogImage.isNotBlank()) list.add(FormatOption("pic","Picture png","PNG","image","png",ogImage,"PNG"))
-        if (list.isEmpty()) throw Exception("Sin medios extraibles")
+        if (list.isEmpty()) throw Exception("Sin medios extraibles (enlace privado o no soportado)")
         onProgress(100)
         ExtractionResult(resolvedTitle, resolvedDesc, ogImage, list)
     }

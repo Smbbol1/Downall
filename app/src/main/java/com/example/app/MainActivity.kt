@@ -205,16 +205,21 @@ class MainActivity : AppCompatActivity() {
         )
 
         lifecycleScope.launch {
-            val result = MediaExtractor.analyzeUrl(url, customEndpoint) { pct ->
-                withContext(Dispatchers.Main) {
-                    progressBar.progress = pct
-                    tvPercent.text = "$pct%"
+            try {
+                val result = MediaExtractor.analyzeUrl(url, customEndpoint) { pct ->
+                    withContext(Dispatchers.Main) {
+                        progressBar.progress = pct
+                        tvPercent.text = "$pct%"
+                    }
                 }
+                val thumbBitmap = MediaExtractor.loadBitmap(result.thumbnailUrl)
+                delay(120)
+                if (progressDialog.isShowing) progressDialog.dismiss()
+                showFormatSelectionDialog(result, thumbBitmap)
+            } catch (e: Exception) {
+                if (progressDialog.isShowing) progressDialog.dismiss()
+                Toast.makeText(this@MainActivity, e.message ?: "Sin medios extraibles", Toast.LENGTH_LONG).show()
             }
-            val thumbBitmap = MediaExtractor.loadBitmap(result.thumbnailUrl)
-            delay(120)
-            if (progressDialog.isShowing) progressDialog.dismiss()
-            showFormatSelectionDialog(result, thumbBitmap)
         }
     }
 
