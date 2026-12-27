@@ -361,3 +361,4 @@ object YoutubeConverter {
         lastDownloadError = errs.joinToString(" | ")
         false
     }
+}
