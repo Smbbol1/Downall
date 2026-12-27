@@ -135,7 +135,7 @@ object YoutubeConverter {
             try {
                 val vid = extractVideoId(rawUrl)
                 if (vid.isEmpty()) return@withContext null
-                val cleanUrl = buildWatchUrl(vid)
+                val cleanUrl = if (isDir) java.net.URLDecoder.decode(vid, "UTF-8") else buildWatchUrl(vid)
                 onProgress(20)
 
                 val request = YoutubeDLRequest(cleanUrl)
@@ -270,7 +270,7 @@ object YoutubeConverter {
         if (vid.isEmpty()) return@withContext false
 
         val cleanUrl = buildWatchUrl(vid)
-        val plans = listOf(
+        val plans = if (isDir) listOf("Social" to "") else listOf(
             "PlanA:tv_downgraded,web_safari,web_embedded" to "tv_downgraded,web_safari,web_embedded",
             "PlanB:mweb,tv" to "mweb,tv"
         )
@@ -293,10 +293,10 @@ object YoutubeConverter {
                     req.addOption("-f", "bestaudio/best")
                 } else {
                     val maxH = mode.toIntOrNull() ?: 720
-                    req.addOption("-f", "bestvideo[height<=$maxH][ext=mp4]+bestaudio[ext=m4a]/best[height<=$maxH]/best")
+                    req.addOption("-f", "bestvideo[height<=$maxH][ext=mp4]+bestaudio[ext=m4a]/best[height<=$maxH][ext=mp4]/best[height<=$maxH]/best")
                 }
 
-                YoutubeDL.getInstance().execute(req, "ytdl_${vid}_$label") { progress, _, _ ->
+                YoutubeDL.getInstance().execute(req, "ytdl_${vid.hashCode()}_$label") { progress, _, _ ->
                     kotlinx.coroutines.runBlocking { onProgress(progress.toInt().coerceIn(1, 90)) }
                 }
 

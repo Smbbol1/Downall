@@ -281,6 +281,7 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             val safeName = result.title.replace(Regex("[^a-zA-Z0-9_-]"), "_").take(36).ifBlank { "DownAll_Media" }
+            try {
             val fileName = "${safeName}_${System.currentTimeMillis() % 10000}.${option.extension}"
             val tempFile = File(cacheDir, fileName)
 
@@ -314,6 +315,10 @@ class MainActivity : AppCompatActivity() {
                 showDownloadCompletedDialog(result, option, savedUri, thumbBitmap)
             } else {
                 Toast.makeText(this@MainActivity, "Error al guardar en Descargas", Toast.LENGTH_LONG).show()
+            }
+            } catch (e: Exception) {
+                if (progressDialog.isShowing) progressDialog.dismiss()
+                Toast.makeText(this@MainActivity, e.message ?: "Error de descarga", Toast.LENGTH_LONG).show()
             }
         }
     }
