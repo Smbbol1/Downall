@@ -98,12 +98,14 @@ object MediaExtractor {
         }
     }
 
+    private fun resolveSocialUrl(u:String):String{var cur=u;val lo=u.lowercase();if(lo.contains("face"+"book.com")||lo.contains("fb."+"watch")){try{val r=Request.Builder().url(u).header("User-Agent","Mozilla/5.0").build();client.newCall(r).execute().use{resp->val fu=resp.request.url.toString();if(fu.isNotBlank()&&!fu.contains("/login"))cur=fu}}catch(_:Exception){};cur=cur.replace("://m.face"+"book.","://www.face"+"book.").replace("://mbasic.face"+"book.","://www.face"+"book.")};return cur}
+
     suspend fun analyzeUrl(
         rawUrl: String,
         customEndpoint: String,
         onProgress: suspend (Int) -> Unit
     ): ExtractionResult = withContext(Dispatchers.IO) {
-        val cleanUrl = rawUrl.trim()
+        val cleanUrl = resolveSocialUrl(rawUrl.trim())
         onProgress(15)
 
         val lower = cleanUrl.lowercase().substringBefore("?")
@@ -240,9 +242,8 @@ object MediaExtractor {
         var ogImage = ""
 
         try {
-            val req = Request.Builder()
-                .url(cleanUrl)
-                .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
+            val uaFb = if(cleanUrl.contains("face"+"book.com")) "face"+"bookexternalhit/1.1" else "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36"
+            val req = Request.Builder().url(cleanUrl).header("User-Agent", uaFb)
                 .build()
             client.newCall(req).execute().use { resp ->
                 if (resp.isSuccessful) {
