@@ -135,7 +135,7 @@ object YoutubeConverter {
             try {
                 val vid = extractVideoId(rawUrl)
                 if (vid.isEmpty()) return@withContext null
-                val cleanUrl = if (isDir) java.net.URLDecoder.decode(vid, "UTF-8") else buildWatchUrl(vid)
+                val cleanUrl = buildWatchUrl(vid)
                 onProgress(20)
 
                 val request = YoutubeDLRequest(cleanUrl)
