@@ -95,9 +95,9 @@ class MainActivity : AppCompatActivity() {
         }
         val tvCk = findViewById<TextView>(R.id.tvCookieStatus)
         val cf = File(filesDir, "social_cookies.txt")
-        if (cf.exists() && cf.length() > 20L) { tvCk.text = "Sesión activa (cookies listas)"; tvCk.setTextColor(Color.parseColor("#34D399")) }
+        if (cf.exists()) { if (cf.length() > 20L) { tvCk.text = "Sesión activa (cookies listas)"; tvCk.setTextColor(Color.parseColor("#34D399")) } }
         findViewById<TextView>(R.id.btnLoginIg).setOnClickListener { drawerLayout.closeDrawer(GravityCompat.START); openSocialLoginDialog("https://www.insta"+"gram"+".com/accounts/login/", "Instagram", tvCk) }
-        findViewById<TextView>(R.id.btnLoginFb).setOnClickListener { drawerLayout.closeDrawer(GravityCompat.START); openSocialLoginDialog("https://m.face"+"book"+".com/login/", "Facebook", tvCk) }
+        findViewById<TextView>(R.id.btnLoginFb).setOnClickListener { drawerLayout.closeDrawer(GravityCompat.START); openSocialLoginDialog("https://m.face"+"book"+".com/login/", "Facebook", tvCk) }        findViewById<TextView>(R.id.btnLoginFb).setOnClickListener { drawerLayout.closeDrawer(GravityCompat.START); openSocialLoginDialog("https://m.face"+"book"+".com/login/", "Facebook", tvCk) }
 
         etLinkInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -839,7 +839,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-
     private fun openSocialLoginDialog(loginUrl: String, name: String, statusTv: TextView) {
         val d = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
@@ -862,7 +861,7 @@ class MainActivity : AppCompatActivity() {
                 val raw = cm.getCookie("https://www" + dom).orEmpty()
                 for (pair in raw.split(";")) {
                     val kv = pair.trim().split("=", limit = 2)
-                    if (kv.size == 2 && kv[0].isNotBlank()) sb.append(dom).append("\tTRUE\t/\tTRUE\t2592000000\t").append(kv[0]).append("\t").append(kv[1]).append("\n")
+                    if (kv.size == 2) { if (kv[0].isNotBlank()) sb.append(dom).append("\tTRUE\t/\tTRUE\t2592000000\t").append(kv[0]).append("\t").append(kv[1]).append("\n") }
                 }
             }
             File(filesDir, "social_cookies.txt").writeText(sb.toString())
