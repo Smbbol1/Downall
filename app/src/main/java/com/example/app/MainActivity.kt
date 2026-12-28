@@ -93,11 +93,11 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Endpoint guardado", Toast.LENGTH_SHORT).show()
             drawerLayout.closeDrawer(GravityCompat.START)
         }
-        val tvCk = findViewById<TextView>(R.id.tvCookieStatus)
+        val tvCk = ((findViewById(R.id.tvCookieStatus) as TextView) as TextView)
         val cf = File(filesDir, "social_cookies.txt")
         if (cf.exists()) { if (cf.length() > 20L) { tvCk.text = "Sesión activa (cookies listas)"; tvCk.setTextColor(Color.parseColor("#34D399")) } }
-        findViewById<TextView>(R.id.btnLoginIg).setOnClickListener { drawerLayout.closeDrawer(GravityCompat.START); openSocialLoginDialog("https://www.insta"+"gram"+".com/accounts/login/", "Instagram", tvCk) }
-        findViewById<TextView>(R.id.btnLoginFb).setOnClickListener { drawerLayout.closeDrawer(GravityCompat.START); openSocialLoginDialog("https://m.face"+"book"+".com/login/", "Facebook", tvCk) }        findViewById<TextView>(R.id.btnLoginFb).setOnClickListener { drawerLayout.closeDrawer(GravityCompat.START); openSocialLoginDialog("https://m.face"+"book"+".com/login/", "Facebook", tvCk) }
+        ((findViewById(R.id.btnLoginIg) as TextView) as TextView).setOnClickListener { drawerLayout.closeDrawer(GravityCompat.START); openSocialLoginDialog("https://www.insta"+"gram"+".com/accounts/login/", "Instagram", tvCk) }
+        ((findViewById(R.id.btnLoginFb) as TextView) as TextView).setOnClickListener { drawerLayout.closeDrawer(GravityCompat.START); openSocialLoginDialog("https://m.face"+"book"+".com/login/", "Facebook", tvCk) }        ((findViewById(R.id.btnLoginFb) as TextView) as TextView).setOnClickListener { drawerLayout.closeDrawer(GravityCompat.START); openSocialLoginDialog("https://m.face"+"book"+".com/login/", "Facebook", tvCk) }
 
         etLinkInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}

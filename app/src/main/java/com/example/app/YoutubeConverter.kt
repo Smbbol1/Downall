@@ -139,7 +139,7 @@ object YoutubeConverter {
                 onProgress(20)
 
                 val request = YoutubeDLRequest(cleanUrl)
-            val cf = java.io.File(AppController.appContext.filesDir, "social_cookies.txt"); if (cf.exists()) { if (cf.length() > 20L) r.addOption("--cookies", cf.absolutePath) }
+            val cf = java.io.File(AppController.appContext.filesDir, "social_cookies.txt"); if (cf.exists()) { if (cf.length() > 20L) request.addOption("--cookies", cf.absolutePath) }
                 
                 request.addOption("--no-playlist")
                 request.addOption("--no-check-certificates")
@@ -283,7 +283,7 @@ object YoutubeConverter {
                 targetFile.parentFile?.listFiles()?.filter { it.name.startsWith(targetFile.nameWithoutExtension + "_yt.") }?.forEach { it.delete() }
 
                 val req = YoutubeDLRequest(cleanUrl)
-            val cf = java.io.File(AppController.appContext.filesDir, "social_cookies.txt"); if (cf.exists()) { if (cf.length() > 20L) r.addOption("--cookies", cf.absolutePath) }
+            val cf = java.io.File(AppController.appContext.filesDir, "social_cookies.txt"); if (cf.exists()) { if (cf.length() > 20L) req.addOption("--cookies", cf.absolutePath) }
                 req.addOption("--no-playlist")
                 req.addOption("--no-check-certificates")
                 req.addOption("--no-part")
