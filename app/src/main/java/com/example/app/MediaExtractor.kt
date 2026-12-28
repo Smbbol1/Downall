@@ -98,7 +98,13 @@ object MediaExtractor {
         }
     }
 
-    private fun resolveSocialUrl(u:String):String{var cur=u;val lo=u.lowercase();if(lo.contains("face"+"book.com")||lo.contains("fb."+"watch")){try{val r=Request.Builder().url(u).header("User-Agent","Mozilla/5.0").build();client.newCall(r).execute().use{resp->val fu=resp.request.url.toString();if(fu.isNotBlank()&&!fu.contains("/login"))cur=fu}}catch(_:Exception){};cur=cur.replace("://m.face"+"book.","://www.face"+"book.").replace("://mbasic.face"+"book.","://www.face"+"book.")};return cur}
+    private fun extractInstagramEmbed(u:String,baseP:String):ExtractionResult?{return try{val m=Regex("/(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)").find(u)?:return null;val code=m.groupValues[1];val r=Request.Builder().url(baseP+code+"/embed/captioned/").header("User-Agent","Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36").build();client.newCall(r).execute().use{resp->if(!resp.isSuccessful)return null;val h=resp.body?.string().orEmpty();val vm=Regex("video_url\"\s*:\s*\"([^\"]+)").find(h);val vRaw=vm?.groupValues?.get(1)?.replace("\u0026","&")?.replace("\/","/").orEmpty();if(vRaw.isBlank())return null;val im=Regex("display_url\"\s*:\s*\"([^\"]+)").find(h);val iRaw=im?.groupValues?.get(1)?.replace("\u0026","&")?.replace("\/","/").orEmpty();ExtractionResult("Instagram_"+code,u,iRaw,listOf(FormatOption("hd","Video HD","MP4","video","mp4",vRaw,"HD"),FormatOption("mp3","Audio mp3","MP3","audio","mp3",vRaw,"MP3")))}}catch(_:Exception){null}}
+
+    private fun extractInstagramEmbed(u:String,baseP:String):ExtractionResult?{return try{val m=Regex("/(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)").find(u)?:return null;val code=m.groupValues[1];val r=Request.Builder().url(baseP+code+"/embed/captioned/").header("User-Agent","Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36").build();client.newCall(r).execute().use{resp->if(!resp.isSuccessful)return null;val h=resp.body?.string().orEmpty();val vm=Regex("video_url\"\s*:\s*\"([^\"]+)").find(h);val vRaw=vm?.groupValues?.get(1)?.replace("\u0026","&")?.replace("\/","/").orEmpty();if(vRaw.isBlank())return null;val im=Regex("display_url\"\s*:\s*\"([^\"]+)").find(h);val iRaw=im?.groupValues?.get(1)?.replace("\u0026","&")?.replace("\/","/").orEmpty();ExtractionResult("Instagram_"+code,u,iRaw,listOf(FormatOption("hd","Video HD","MP4","video","mp4",vRaw,"HD"),FormatOption("mp3","Audio mp3","MP3","audio","mp3",vRaw,"MP3")))}}catch(_:Exception){null}}
+
+    private fun extractInstagramEmbed(u:String,baseP:String):ExtractionResult?{return try{val m=Regex("/(?:p|reel|reels|tv)/([A-Za-z0-9_-]+)").find(u)?:return null;val code=m.groupValues[1];val r=Request.Builder().url(baseP+code+"/embed/captioned/").header("User-Agent","Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36").build();client.newCall(r).execute().use{resp->if(!resp.isSuccessful)return null;val h=resp.body?.string().orEmpty();val vm=Regex("video_url\"\s*:\s*\"([^\"]+)").find(h);val vRaw=vm?.groupValues?.get(1)?.replace("\u0026","&")?.replace("\/","/").orEmpty();if(vRaw.isBlank())return null;val im=Regex("display_url\"\s*:\s*\"([^\"]+)").find(h);val iRaw=im?.groupValues?.get(1)?.replace("\u0026","&")?.replace("\/","/").orEmpty();ExtractionResult("Instagram_"+code,u,iRaw,listOf(FormatOption("hd","Video HD","MP4","video","mp4",vRaw,"HD"),FormatOption("mp3","Audio mp3","MP3","audio","mp3",vRaw,"MP3")))}}catch(_:Exception){null}}
+
+    private fun resolveSocialUrl(u:String):String{var cur=u;val lo=u.lowercase();if(lo.contains("face"+"book.com")||lo.contains("fb."+"watch")||lo.contains("insta"+"gram"+".com"+"/share/")){try{val rb=Request.Builder().url(u).header("User-Agent","Mozilla/5.0");val cf=java.io.File(AppController.instance.filesDir,"social_cookies.txt");if(cf.exists()){val cks=cf.readLines().filter{!it.startsWith("#")&&it.contains("	")}.mapNotNull{val ps=it.split("	");if(ps.size>=7)ps[5]+"="+ps[6] else null}.joinToString("; ");if(cks.isNotBlank())rb.header("Cookie",cks)};client.newCall(rb.build()).execute().use{resp->val fu=resp.request.url.toString();if(fu.isNotBlank()&&!fu.contains("/login"))cur=fu}}catch(_:Exception){};cur=cur.replace("://m.face"+"book.","://www.face"+"book.").replace("://mbasic.face"+"book.","://www.face"+"book.")};return cur}
 
     suspend fun analyzeUrl(
         rawUrl: String,
@@ -235,6 +241,10 @@ object MediaExtractor {
 
         val soc = YoutubeConverter.extractSocialWithYtdl(cleanUrl, onProgress)
         if (soc != null) return@withContext soc
+        if (cleanUrl.lowercase().contains("insta"+"gram.com")) {
+            val igRes = extractInstagramEmbed(cleanUrl, "https://www.insta"+"https://gram.com")
+            if (igRes != null) { onProgress(100); return@withContext igRes }
+        }
         onProgress(75)
         var resolvedTitle = "Video_DownAll_${System.currentTimeMillis() / 1000}"
         var resolvedDesc = cleanUrl

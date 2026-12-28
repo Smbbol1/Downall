@@ -114,7 +114,7 @@ object YoutubeConverter {
     }
 
     suspend fun extractSocialWithYtdl(u: String, pr: suspend (Int)->Unit): ExtractionResult? = withContext(Dispatchers.IO) {
-        try { pr(35); val r = YoutubeDLRequest(u); r.addOption("--no-playlist"); r.addOption("--no-check-certificates"); r.addOption("--rm-cache-dir"); val i = YoutubeDL.getInstance().getInfo(r); pr(80); val t = i.title.orEmpty().ifBlank { "Media_DownAll" }; val th = i.thumbnail.orEmpty(); val e = java.net.URLEncoder.encode(u, "UTF-8"); val o = listOf(FormatOption("soc_hd","Video MP4 HD","Calidad Alta","video","mp4","ytdlurl://$e|720","HD"),FormatOption("soc_sd","Video MP4 SD","Calidad Ligera","video","mp4","ytdlurl://$e|480","480p"),FormatOption("soc_mp3","Audio MP3","Solo Sonido","audio","mp3","ytdlurl://$e|audio","MP3")); pr(100); ExtractionResult(t, u, th, o) } catch (_: Exception) { null }
+        try { pr(35); val r = YoutubeDLRequest(u); r.addOption("--no-playlist"); r.addOption("--no-check-certificates"); r.addOption("--rm-cache-dir"); r.addOption("--socket-timeout", "15"); r.addOption("--user-agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0 Safari/537.36"); val i = YoutubeDL.getInstance().getInfo(r); pr(80); val t = i.title.orEmpty().ifBlank { "Media_DownAll" }; val th = i.thumbnail.orEmpty(); val e = java.net.URLEncoder.encode(u, "UTF-8"); val o = listOf(FormatOption("soc_hd","Video MP4 HD","Calidad Alta","video","mp4","ytdlurl://$e|720","HD"),FormatOption("soc_sd","Video MP4 SD","Calidad Ligera","video","mp4","ytdlurl://$e|480","480p"),FormatOption("soc_mp3","Audio MP3","Solo Sonido","audio","mp3","ytdlurl://$e|audio","MP3")); pr(100); ExtractionResult(t, u, th, o) } catch (_: Exception) { null }
     }
 
     fun isYoutubeUrl(url: String): Boolean {
@@ -139,6 +139,7 @@ object YoutubeConverter {
                 onProgress(20)
 
                 val request = YoutubeDLRequest(cleanUrl)
+            val cf = java.io.File(AppController.instance.filesDir, "social_cookies.txt"); if (cf.exists() && cf.length() > 20L) .addOption("--cookies", cf.absolutePath)
                 
                 request.addOption("--no-playlist")
                 request.addOption("--no-check-certificates")
@@ -269,7 +270,7 @@ object YoutubeConverter {
         val mode = parts.getOrNull(1).orEmpty()
         if (vid.isEmpty()) return@withContext false
 
-        val cleanUrl = buildWatchUrl(vid)
+        val cleanUrl = if (isDir) java.net.URLDecoder.decode(vid, "UTF-8") else buildWatchUrl(vid)
         val plans = if (isDir) listOf("Social" to "") else listOf(
             "PlanA:tv_downgraded,web_safari,web_embedded" to "tv_downgraded,web_safari,web_embedded",
             "PlanB:mweb,tv" to "mweb,tv"
@@ -282,6 +283,7 @@ object YoutubeConverter {
                 targetFile.parentFile?.listFiles()?.filter { it.name.startsWith(targetFile.nameWithoutExtension + "_yt.") }?.forEach { it.delete() }
 
                 val req = YoutubeDLRequest(cleanUrl)
+            val cf = java.io.File(AppController.instance.filesDir, "social_cookies.txt"); if (cf.exists() && cf.length() > 20L) .addOption("--cookies", cf.absolutePath)
                 req.addOption("--no-playlist")
                 req.addOption("--no-check-certificates")
                 req.addOption("--no-part")

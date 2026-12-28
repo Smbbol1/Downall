@@ -93,6 +93,11 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Endpoint guardado", Toast.LENGTH_SHORT).show()
             drawerLayout.closeDrawer(GravityCompat.START)
         }
+        val tvCk = findViewById<TextView>(R.id.tvCookieStatus)
+        val cf = File(filesDir, "social_cookies.txt")
+        if (cf.exists() && cf.length() > 20L) { tvCk.text = "Sesión activa (cookies listas)"; tvCk.setTextColor(Color.parseColor("#34D399")) }
+        findViewById<TextView>(R.id.btnLoginIg).setOnClickListener { drawerLayout.closeDrawer(GravityCompat.START); openSocialLoginDialog("https://www.insta"+"gram"+".com/accounts/login/", "Instagram", tvCk) }
+        findViewById<TextView>(R.id.btnLoginFb).setOnClickListener { drawerLayout.closeDrawer(GravityCompat.START); openSocialLoginDialog("https://m.face"+"book"+".com/login/", "Facebook", tvCk) }
 
         etLinkInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
@@ -834,4 +839,38 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+
+    private fun openSocialLoginDialog(loginUrl: String, name: String, statusTv: TextView) {
+        val d = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
+        val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(24, 20, 24, 20); setBackgroundColor(Color.parseColor("#141414")) }
+        val btnClose = TextView(this).apply { text = "Cerrar"; setTextColor(Color.WHITE); textSize = 14f; setPadding(16, 12, 24, 12); setOnClickListener { d.dismiss() } }
+        val title = TextView(this).apply { text = "Inicia sesión en " + name; setTextColor(Color.WHITE); textSize = 15f; layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f) }
+        val btnSave = TextView(this).apply { text = "Guardar Sesión ✓"; setTextColor(Color.parseColor("#34D399")); textSize = 14f }
+        bar.addView(btnClose); bar.addView(title); bar.addView(btnSave)
+        val wv = android.webkit.WebView(this).apply {
+            settings.javaScriptEnabled = true; settings.domStorageEnabled = true
+            webViewClient = android.webkit.WebViewClient()
+            loadUrl(loginUrl)
+        }
+        btnSave.setOnClickListener {
+            val cm = android.webkit.CookieManager.getInstance()
+            cm.flush()
+            val doms = listOf(".insta"+"gram"+".com", ".face"+"book"+".com")
+            val sb = StringBuilder("# Netscape HTTP Cookie File\n")
+            for (dom in doms) {
+                val raw = cm.getCookie("https://www" + dom).orEmpty()
+                for (pair in raw.split(";")) {
+                    val kv = pair.trim().split("=", limit = 2)
+                    if (kv.size == 2 && kv[0].isNotBlank()) sb.append(dom).append("\tTRUE\t/\tTRUE\t2592000000\t").append(kv[0]).append("\t").append(kv[1]).append("\n")
+                }
+            }
+            File(filesDir, "social_cookies.txt").writeText(sb.toString())
+            statusTv.text = "Sesión activa (cookies listas)"; statusTv.setTextColor(Color.parseColor("#34D399"))
+            Toast.makeText(this, "Sesión de " + name + " guardada", Toast.LENGTH_SHORT).show()
+            d.dismiss()
+        }
+        root.addView(bar); root.addView(wv, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+        d.setContentView(root); d.show()
+    }
 }
